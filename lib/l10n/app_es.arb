@@ -1,0 +1,8 @@
+{
+"@@locale": "es",
+"settingsTitle": "Configuración",
+"testPageTitle": "Página de Prueba",
+"darkMode": "Modo Oscuro",
+"language": "Idioma",
+"testContent": "¡Esta página verifica que tu tema y tu idioma persisten globalmente!"
+}

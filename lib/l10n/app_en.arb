@@ -1,0 +1,10 @@
+{
+  "settingsTitle": "Settings",
+  "testPageTitle": "Test Page",
+  "darkMode": "Dark Mode",
+  "language": "Language",
+  "testContent": "This page verifies that your theme and language settings persist globally!",
+  "homeTitle": "Home",
+  "appSettings": "App Settings",
+  "storeSettings": "Store Settings"
+}
