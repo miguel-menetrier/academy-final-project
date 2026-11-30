@@ -1,14 +1,33 @@
+/// Represents a shipping carrier entity.
 class Carrier {
+  /// Unique identifier in local persistence.
   final int? id;
+
+  /// Display name of the carrier.
   final String name;
+
+  /// Registered corporate name (razão social).
   final String corporateName;
+
+  /// Brazilian tax registration number (CNPJ).
   final String cnpj;
+
+  /// Contact email address.
   final String? email;
+
+  /// Contact phone number.
   final String? phone;
+
+  /// Shipping rate charged per kilometer.
   final double costPerKm;
+
+  /// Minimum shipping charge applied regardless of distance.
   final double minimumPrice;
+
+  /// Soft-delete flag (`0` for active, `1` for deleted).
   final int isDeleted;
 
+  /// Creates a [Carrier] instance.
   const Carrier({
     this.id,
     required this.name,
@@ -21,6 +40,7 @@ class Carrier {
     required this.isDeleted,
   });
 
+  /// Serializes this carrier into a database map.
   Map<String, dynamic> toMap() {
     return {
       'id': id,
@@ -35,6 +55,7 @@ class Carrier {
     };
   }
 
+  /// Creates a [Carrier] from a database map.
   factory Carrier.fromMap(Map<String, dynamic> map) {
     return Carrier(
       id: map['id'] as int?,

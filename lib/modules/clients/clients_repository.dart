@@ -4,9 +4,12 @@ import '../../../database/database_helper.dart';
 import '../../entities/client.dart';
 import 'clients_spec.dart';
 
+/// SQLite-backed implementation of [ClientsRepository].
 class ClientsRepositoryImpl implements ClientsRepository {
+  /// Database provider used to execute client queries.
   final DatabaseHelper databaseHelper;
 
+  /// Creates a [ClientsRepositoryImpl] with the given [databaseHelper].
   ClientsRepositoryImpl({required this.databaseHelper});
 
   @override
@@ -36,6 +39,7 @@ class ClientsRepositoryImpl implements ClientsRepository {
   @override
   Future<void> deleteClient(int id) async {
     final db = await databaseHelper.database;
+    // Soft-delete preserves historical order references.
     await db.update(
       'clients',
       {'is_deleted': 1},
@@ -74,10 +78,12 @@ class ClientsRepositoryImpl implements ClientsRepository {
     final db = await databaseHelper.database;
     final cleanCnpj = cnpj.replaceAll(RegExp(r'\D'), '');
 
-    // Check against active clients
-    String query =
-        'SELECT COUNT(*) as count FROM clients WHERE REPLACE(REPLACE(REPLACE(cnpj, ".", ""), "/", ""), "-", "") = ? AND is_deleted = 0';
-    List<dynamic> args = [cleanCnpj];
+    // Check against active clients only.
+    var query =
+        'SELECT COUNT(*) as count FROM clients '
+        'WHERE REPLACE(REPLACE(REPLACE(cnpj, ".", ""), "/", ""), "-", "") = ? '
+        'AND is_deleted = 0';
+    final args = <dynamic>[cleanCnpj];
 
     if (excludeClientId != null) {
       query += ' AND id != ?';

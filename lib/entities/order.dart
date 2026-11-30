@@ -1,11 +1,20 @@
 import 'order_item.dart';
 
+/// Supported payment methods for an order.
 enum PaymentMethod {
+  /// Credit card payment, optionally split into installments.
   creditCard,
+
+  /// Cash payment.
   cash,
+
+  /// Bank transfer (TED or DOC).
   bankTransfer,
+
+  /// Instant payment via PIX.
   pix;
 
+  /// Database string identifier for this payment method.
   String get value {
     switch (this) {
       case PaymentMethod.creditCard:
@@ -19,6 +28,8 @@ enum PaymentMethod {
     }
   }
 
+  /// Parses a stored payment method string into a [PaymentMethod], defaulting
+  /// to [PaymentMethod.cash] for unrecognized values.
   static PaymentMethod fromString(String value) {
     switch (value) {
       case 'credit_card':
@@ -35,21 +46,48 @@ enum PaymentMethod {
   }
 }
 
+/// Represents a customer order and its associated line items.
 class Order {
+  /// Unique identifier in local persistence.
   final int? id;
+
+  /// Human-readable order code or identifier.
   final String identifier;
+
+  /// Identifier of the client placing the order.
   final int clientId;
+
+  /// Identifier of the assigned shipping carrier, if any.
   final int? carrierId;
+
+  /// Selected payment method.
   final PaymentMethod paymentMethod;
+
+  /// Number of payment installments.
   final int installments;
-  final double totalPrice; // Final stored order total
+
+  /// Final stored order total.
+  final double totalPrice;
+
+  /// Scheduled delivery date string, if set.
   final String? deliveryDate;
+
+  /// Route distance in kilometers or meters as recorded for the order.
   final double? distance;
+
+  /// General notes attached to the order.
   final String? orderNotes;
+
+  /// Payment-specific notes or terms.
   final String? paymentNotes;
+
+  /// Soft-delete flag (`0` for active, `1` for deleted).
   final int isDeleted;
+
+  /// Line items belonging to this order, when loaded.
   final List<OrderItem>? items;
 
+  /// Creates an [Order] instance.
   const Order({
     this.id,
     required this.identifier,
@@ -66,18 +104,20 @@ class Order {
     this.items,
   });
 
-  /// Computed gross order total before item discounts
+  /// Computed gross order total before item discounts.
   double get grossTotal {
     if (items == null || items!.isEmpty) return 0.0;
     return items!.fold(0.0, (sum, item) => sum + item.grossTotalPrice);
   }
 
-  /// Computed net items total after item discounts (before shipping/surcharges)
+  /// Computed net items total after item discounts, before shipping or
+  /// surcharges.
   double get itemsNetTotal {
     if (items == null || items!.isEmpty) return 0.0;
     return items!.fold(0.0, (sum, item) => sum + item.totalPrice);
   }
 
+  /// Serializes this order into a database map.
   Map<String, dynamic> toMap() {
     return {
       'id': id,
@@ -95,6 +135,7 @@ class Order {
     };
   }
 
+  /// Creates an [Order] from a database map and optional [items].
   factory Order.fromMap(Map<String, dynamic> map, {List<OrderItem>? items}) {
     return Order(
       id: map['id'] as int?,

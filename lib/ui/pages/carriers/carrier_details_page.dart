@@ -2,11 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../entities/carrier.dart';
+import '../../../../l10n/app_localizations.dart';
 import 'provider/carrier_details_provider.dart';
 
+/// Detail and form screen for viewing, creating, editing, or deleting a
+/// [Carrier].
 class CarrierDetailPage extends StatefulWidget {
+  /// Identifier of an existing carrier to view/edit, or `null` when creating
+  /// a new carrier.
   final int? carrierId;
 
+  /// Creates a [CarrierDetailPage] for the optional [carrierId].
   const CarrierDetailPage({super.key, this.carrierId});
 
   @override
@@ -14,11 +20,14 @@ class CarrierDetailPage extends StatefulWidget {
 }
 
 class _CarrierDetailPageState extends State<CarrierDetailPage> {
+  static final RegExp _emailRegex = RegExp(
+    r'^[\w\-.]+@([\w\-]+\.)+[\w\-]{2,4}$',
+  );
+
   final _formKey = GlobalKey<FormState>();
 
   late bool _isEditing;
 
-  // Controllers
   final _nameController = TextEditingController();
   final _corporateNameController = TextEditingController();
   final _cnpjController = TextEditingController();
@@ -36,6 +45,7 @@ class _CarrierDetailPageState extends State<CarrierDetailPage> {
       final provider = context.read<CarrierDetailProvider>();
       if (widget.carrierId != null) {
         await provider.loadCarrier(widget.carrierId!);
+        if (!mounted) return;
         _populateFields(provider.carrier);
       } else {
         provider.clearCarrier();
@@ -69,32 +79,37 @@ class _CarrierDetailPageState extends State<CarrierDetailPage> {
   }
 
   Future<void> _fetchCnpjData() async {
+    final loc = AppLocalizations.of(context)!;
     final cnpj = _cnpjController.text.trim();
     if (cnpj.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a CNPJ first.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(loc.pleaseEnterCnpjFirst)));
       return;
     }
 
     final provider = context.read<CarrierDetailProvider>();
     final data = await provider.fetchCnpj(cnpj);
 
+    if (!mounted) return;
+
     if (data != null) {
       setState(() {
-        if (data['nome_fantasia'] != null &&
-            (data['nome_fantasia'] as String).isNotEmpty) {
-          _nameController.text = data['nome_fantasia'];
-        } else if (data['razao_social'] != null) {
-          _nameController.text = data['razao_social'];
+        final fantasyName = data['nome_fantasia'] as String?;
+        final corporateName = data['razao_social'] as String?;
+
+        if (fantasyName != null && fantasyName.isNotEmpty) {
+          _nameController.text = fantasyName;
+        } else if (corporateName != null) {
+          _nameController.text = corporateName;
         }
-        if (data['razao_social'] != null) {
-          _corporateNameController.text = data['razao_social'];
+        if (corporateName != null) {
+          _corporateNameController.text = corporateName;
         }
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Company data fetched successfully!')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(loc.cnpjFetchedSuccess)));
     } else if (provider.errorMessage != null) {
       ScaffoldMessenger.of(
         context,
@@ -105,33 +120,34 @@ class _CarrierDetailPageState extends State<CarrierDetailPage> {
   Future<void> _saveCarrier() async {
     if (!_formKey.currentState!.validate()) return;
 
+    final loc = AppLocalizations.of(context)!;
     final provider = context.read<CarrierDetailProvider>();
     final existingCarrier = provider.carrier;
+    final trimmedEmail = _emailController.text.trim();
+    final trimmedPhone = _phoneController.text.trim();
 
     final carrierToSave = Carrier(
       id: widget.carrierId ?? existingCarrier?.id,
       name: _nameController.text.trim(),
       corporateName: _corporateNameController.text.trim(),
       cnpj: _cnpjController.text.trim(),
-      email: _emailController.text.trim().isEmpty
-          ? null
-          : _emailController.text.trim(),
-      phone: _phoneController.text.trim().isEmpty
-          ? null
-          : _phoneController.text.trim(),
-      costPerKm: double.tryParse(_costPerKmController.text) ?? 0.0,
-      minimumPrice: double.tryParse(_minimumPriceController.text) ?? 0.0,
+      email: trimmedEmail.isEmpty ? null : trimmedEmail,
+      phone: trimmedPhone.isEmpty ? null : trimmedPhone,
+      costPerKm: double.tryParse(_costPerKmController.text.trim()) ?? 0.0,
+      minimumPrice: double.tryParse(_minimumPriceController.text.trim()) ?? 0.0,
       isDeleted: existingCarrier?.isDeleted ?? 0,
     );
 
     final success = await provider.saveCarrier(carrierToSave);
 
-    if (success && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Carrier saved successfully!')),
-      );
-      Navigator.pop(context);
-    } else if (mounted && provider.errorMessage != null) {
+    if (!mounted) return;
+
+    if (success) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(loc.carrierSavedSuccess)));
+      Navigator.pop(context, true);
+    } else if (provider.errorMessage != null) {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(provider.errorMessage!)));
@@ -141,20 +157,21 @@ class _CarrierDetailPageState extends State<CarrierDetailPage> {
   Future<void> _deleteCarrier() async {
     if (widget.carrierId == null) return;
 
+    final loc = AppLocalizations.of(context)!;
     final confirm = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete Carrier'),
-        content: const Text('Are you sure you want to delete this carrier?'),
+      builder: (dialogContext) => AlertDialog(
+        title: Text(loc.deleteCarrierTitle),
+        content: Text(loc.deleteCarrierConfirmation),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(loc.cancelAction),
           ),
           TextButton(
-            onPressed: () => Navigator.pop(context, true),
+            onPressed: () => Navigator.pop(dialogContext, true),
             style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('Delete'),
+            child: Text(loc.deleteAction),
           ),
         ],
       ),
@@ -164,213 +181,216 @@ class _CarrierDetailPageState extends State<CarrierDetailPage> {
       final provider = context.read<CarrierDetailProvider>();
       final success = await provider.deleteCarrier(widget.carrierId!);
       if (success && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Carrier deleted successfully!')),
-        );
-        Navigator.pop(context);
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(loc.carrierDeletedSuccess)));
+        Navigator.pop(context, true);
       }
     }
   }
 
+  String? _validateNonNegativeDecimal(String? value, AppLocalizations loc) {
+    final trimmed = value?.trim() ?? '';
+    if (trimmed.isEmpty) {
+      return loc.requiredField;
+    }
+    final parsed = double.tryParse(trimmed.replaceAll(',', '.'));
+    if (parsed == null || parsed < 0) {
+      return loc.invalidValue;
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Consumer<CarrierDetailProvider>(
-      builder: (context, provider, _) {
-        return Scaffold(
-          appBar: AppBar(
-            title: Text(
-              widget.carrierId == null ? 'New Carrier' : 'Carrier Details',
+    final loc = AppLocalizations.of(context)!;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          widget.carrierId == null
+              ? loc.newCarrierTitle
+              : loc.carrierDetailsTitle,
+        ),
+        actions: [
+          if (_isEditing)
+            Selector<CarrierDetailProvider, bool>(
+              selector: (_, p) => p.isLoading,
+              builder: (_, isLoading, _) => IconButton(
+                icon: const Icon(Icons.check),
+                onPressed: isLoading ? null : _saveCarrier,
+              ),
             ),
-            actions: [
-              if (_isEditing)
-                IconButton(
-                  icon: const Icon(Icons.check),
-                  onPressed: provider.isLoading ? null : _saveCarrier,
-                ),
-              if (widget.carrierId != null && !_isEditing)
-                IconButton(
-                  icon: const Icon(Icons.delete, color: Colors.redAccent),
-                  onPressed: provider.isLoading ? null : _deleteCarrier,
-                ),
-            ],
-          ),
-          body: provider.isLoading
-              ? const Center(child: CircularProgressIndicator())
-              : SingleChildScrollView(
-                  padding: const EdgeInsets.all(16.0),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // CNPJ & Fetch Button
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _buildFormField(
-                                controller: _cnpjController,
-                                label: 'CNPJ',
-                                icon: Icons.badge,
-                                validator: (value) =>
-                                    value == null || value.isEmpty
-                                    ? 'CNPJ is required'
-                                    : null,
-                              ),
-                            ),
-                            if (_isEditing) ...[
-                              const SizedBox(width: 8),
-                              IconButton.filledTonal(
-                                onPressed: provider.isFetchingCnpj
-                                    ? null
-                                    : _fetchCnpjData,
-                                icon: provider.isFetchingCnpj
-                                    ? const SizedBox(
-                                        width: 18,
-                                        height: 18,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                        ),
-                                      )
-                                    : const Icon(Icons.search),
-                                tooltip: 'Fetch CNPJ Data',
-                              ),
-                            ],
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-
-                        _buildFormField(
-                          controller: _nameController,
-                          label: 'Carrier Name',
-                          icon: Icons.local_shipping,
-                          validator: (value) => value == null || value.isEmpty
-                              ? 'Carrier name is required'
-                              : null,
-                        ),
-                        const SizedBox(height: 12),
-
-                        _buildFormField(
-                          controller: _corporateNameController,
-                          label: 'Corporate Name',
-                          icon: Icons.business,
-                          validator: (value) => value == null || value.isEmpty
-                              ? 'Corporate name is required'
-                              : null,
-                        ),
-                        const SizedBox(height: 12),
-
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _buildFormField(
-                                controller: _phoneController,
-                                label: 'Phone',
-                                icon: Icons.phone,
-                                validator: (value) {
-                                  if (value == null || value.trim().isEmpty) {
-                                    return 'Please enter an phone number';
-                                  }
-                                  if (value.length < 11) {
-                                    return 'Please enter a valid phone number';
-                                  }
-                                  return null;
-                                },
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: _buildFormField(
-                                controller: _emailController,
-                                label: 'Email',
-                                icon: Icons.email,
-                                validator: (value) {
-                                  if (value == null || value.trim().isEmpty) {
-                                    return 'Please enter an email';
-                                  }
-
-                                  final emailRegex = RegExp(
-                                    r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$',
-                                  );
-                                  if (!emailRegex.hasMatch(value.trim())) {
-                                    return 'Please enter a valid email';
-                                  }
-                                  return null;
-                                },
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-
-
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _buildFormField(
-                                controller: _costPerKmController,
-                                label: 'Cost per KM (R\$)',
-                                icon: Icons.monetization_on,
-                                keyboardType:
-                                    const TextInputType.numberWithOptions(
-                                      decimal: true,
-                                    ),
-                                validator: (value) {
-                                  if (value == null || value.isEmpty) {
-                                    return 'Required';
-                                  }
-                                  if (double.tryParse(value) == null ||
-                                      double.parse(value) < 0) {
-                                    return 'Invalid value';
-                                  }
-                                  return null;
-                                },
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: _buildFormField(
-                                controller: _minimumPriceController,
-                                label: 'Minimum Price (R\$)',
-                                icon: Icons.price_check,
-                                keyboardType:
-                                    const TextInputType.numberWithOptions(
-                                      decimal: true,
-                                    ),
-                                validator: (value) {
-                                  if (value == null || value.isEmpty) {
-                                    return 'Required';
-                                  }
-                                  if (double.tryParse(value) == null ||
-                                      double.parse(value) < 0) {
-                                    return 'Invalid value';
-                                  }
-                                  return null;
-                                },
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
+          if (widget.carrierId != null && !_isEditing)
+            Selector<CarrierDetailProvider, bool>(
+              selector: (_, p) => p.isLoading,
+              builder: (_, isLoading, _) => IconButton(
+                icon: const Icon(Icons.delete, color: Colors.redAccent),
+                onPressed: isLoading ? null : _deleteCarrier,
+              ),
+            ),
+        ],
+      ),
+      body: Selector<CarrierDetailProvider, bool>(
+        selector: (_, p) => p.isLoading,
+        builder: (context, isLoading, formChild) {
+          if (isLoading) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          return formChild!;
+        },
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16.0),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildFormField(
+                        controller: _cnpjController,
+                        label: loc.cnpjLabel,
+                        icon: Icons.badge,
+                        validator: (value) =>
+                        value == null || value.trim().isEmpty
+                            ? loc.cnpjRequired
+                            : null,
+                      ),
                     ),
-                  ),
+                    if (_isEditing) ...[
+                      const SizedBox(width: 8),
+                      Selector<CarrierDetailProvider, bool>(
+                        selector: (_, p) => p.isFetchingCnpj,
+                        builder: (_, isFetchingCnpj, _) =>
+                            IconButton.filledTonal(
+                              onPressed: isFetchingCnpj ? null : _fetchCnpjData,
+                              icon: isFetchingCnpj
+                                  ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                                  : const Icon(Icons.search),
+                              tooltip: loc.fetchCnpjTooltip,
+                            ),
+                      ),
+                    ],
+                  ],
                 ),
-          floatingActionButton: widget.carrierId != null
-              ? FloatingActionButton(
-                  onPressed: () {
-                    setState(() {
-                      if (_isEditing) {
-                        _populateFields(provider.carrier);
-                        _isEditing = false;
-                      } else {
-                        _isEditing = true;
-                      }
-                    });
-                  },
-                  child: Icon(_isEditing ? Icons.close : Icons.edit),
-                )
-              : null,
-        );
-      },
+                const SizedBox(height: 12),
+                _buildFormField(
+                  controller: _nameController,
+                  label: loc.carrierNameLabel,
+                  icon: Icons.local_shipping,
+                  validator: (value) => value == null || value.trim().isEmpty
+                      ? loc.carrierNameRequired
+                      : null,
+                ),
+                const SizedBox(height: 12),
+                _buildFormField(
+                  controller: _corporateNameController,
+                  label: loc.corporateNameLabel,
+                  icon: Icons.business,
+                  validator: (value) => value == null || value.trim().isEmpty
+                      ? loc.corporateNameRequired
+                      : null,
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildFormField(
+                        controller: _phoneController,
+                        label: loc.phoneLabel,
+                        icon: Icons.phone,
+                        validator: (value) {
+                          final trimmed = value?.trim() ?? '';
+                          if (trimmed.isEmpty) {
+                            return loc.pleaseEnterPhoneNumber;
+                          }
+                          if (trimmed.length < 11) {
+                            return loc.pleaseEnterValidPhoneNumber;
+                          }
+                          return null;
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _buildFormField(
+                        controller: _emailController,
+                        label: loc.emailLabel,
+                        icon: Icons.email,
+                        validator: (value) {
+                          final trimmed = value?.trim() ?? '';
+                          if (trimmed.isEmpty) {
+                            return loc.pleaseEnterEmail;
+                          }
+                          if (!_emailRegex.hasMatch(trimmed)) {
+                            return loc.pleaseEnterValidEmail;
+                          }
+                          return null;
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildFormField(
+                        controller: _costPerKmController,
+                        label: loc.costPerKmLabel,
+                        icon: Icons.monetization_on,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        validator: (value) =>
+                            _validateNonNegativeDecimal(value, loc),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _buildFormField(
+                        controller: _minimumPriceController,
+                        label: loc.minimumPriceLabel,
+                        icon: Icons.price_check,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        validator: (value) =>
+                            _validateNonNegativeDecimal(value, loc),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      floatingActionButton: widget.carrierId != null
+          ? FloatingActionButton(
+        onPressed: () {
+          setState(() {
+            if (_isEditing) {
+              _populateFields(
+                context.read<CarrierDetailProvider>().carrier,
+              );
+              _isEditing = false;
+            } else {
+              _isEditing = true;
+            }
+          });
+        },
+        child: Icon(_isEditing ? Icons.close : Icons.edit),
+      )
+          : null,
     );
   }
 

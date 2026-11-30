@@ -2,10 +2,17 @@ import '../../database/image_picker_datasource.dart';
 import '../../entities/product.dart';
 import 'products_spec.dart';
 
+/// Use case implementation for managing [Product] records, image picking,
+/// and physical/database image cleanup.
 class ProductUseCases implements ProductUseCase {
+  /// Repository used to persist and query product records.
   final ProductRepository productRepository;
+
+  /// Repository used for camera/gallery image selection and file deletion.
   final FileRepository fileRepository;
 
+  /// Creates a [ProductUseCases] backed by [productRepository] and
+  /// [fileRepository].
   ProductUseCases({
     required this.productRepository,
     required this.fileRepository,
@@ -23,10 +30,9 @@ class ProductUseCases implements ProductUseCase {
 
   @override
   Future<void> saveProduct(
-    Product product, {
-    List<String>? newImagePaths,
-  }) async {
-    // Business validation rules
+      Product product, {
+        List<String>? newImagePaths,
+      }) async {
     if (product.name.trim().isEmpty) {
       throw ArgumentError('Product name cannot be empty.');
     }
@@ -42,14 +48,15 @@ class ProductUseCases implements ProductUseCase {
 
   @override
   Future<void> deleteProduct(int id) async {
-    // Coordinate file cleanup before soft/hard deleting product data
+    // Remove associated image files before marking the product as deleted.
     final product = await productRepository.getProductById(id);
     if (product != null && product.images != null) {
-      for (var image in product.images!) {
+      for (final image in product.images!) {
         try {
           await fileRepository.deleteImage(image.imagePath);
         } catch (_) {
-          // Log or ignore individual file deletion failures gracefully
+          // Ignore individual file errors so remaining cleanup and DB delete
+          // proceed.
         }
       }
     }
@@ -68,11 +75,11 @@ class ProductUseCases implements ProductUseCase {
 
   @override
   Future<void> deleteProductImage(int imageId, String imagePath) async {
-    // Delete file from device storage first, then remove record from database
+    // Delete the file on disk first, tolerating already-missing files.
     try {
       await fileRepository.deleteImage(imagePath);
     } catch (_) {
-      // Proceed even if physical file is already missing
+      // Proceed with soft-deleting the database record even if the file is gone
     }
     await productRepository.deleteProductImage(imageId);
   }

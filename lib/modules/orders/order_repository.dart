@@ -5,9 +5,12 @@ import '../../../../entities/order_item.dart';
 import '../../../database/database_helper.dart';
 import 'order_spec.dart';
 
+/// SQLite-backed implementation of [OrderRepository].
 class OrderRepositoryImpl implements OrderRepository {
+  /// Database provider used to execute order and order-item queries.
   final DatabaseHelper databaseHelper;
 
+  /// Creates an [OrderRepositoryImpl] with the given [databaseHelper].
   OrderRepositoryImpl({required this.databaseHelper});
 
   @override
@@ -20,8 +23,8 @@ class OrderRepositoryImpl implements OrderRepository {
       whereArgs: [0],
     );
 
-    List<Order> orders = [];
-    for (var map in orderMaps) {
+    final orders = <Order>[];
+    for (final map in orderMaps) {
       final orderId = map['id'] as int;
       final items = await getItemsForOrder(orderId);
       orders.add(Order.fromMap(map, items: items));
@@ -54,7 +57,7 @@ class OrderRepositoryImpl implements OrderRepository {
     final db = await databaseHelper.database;
     final orderMap = order.toMap();
 
-    int orderId = 0;
+    var orderId = 0;
 
     await db.transaction((txn) async {
       if (order.id == null) {
@@ -73,7 +76,7 @@ class OrderRepositoryImpl implements OrderRepository {
           whereArgs: [orderId],
         );
 
-        // Remove old items before re-inserting updated list
+        // Replace existing items to match the updated order item list.
         await txn.delete(
           'order_items',
           where: 'order_id = ?',
@@ -81,11 +84,11 @@ class OrderRepositoryImpl implements OrderRepository {
         );
       }
 
-      // Insert order items
-      for (var item in items) {
+      for (final item in items) {
         final itemMap = item.toMap();
         itemMap['order_id'] = orderId;
-        itemMap.remove('id'); // let autoincrement assign new id if needed
+        // Let autoincrement assign fresh primary keys on re-insertion.
+        itemMap.remove('id');
 
         await txn.insert(
           'order_items',
@@ -103,7 +106,7 @@ class OrderRepositoryImpl implements OrderRepository {
     final db = await databaseHelper.database;
 
     await db.transaction((txn) async {
-      // Soft delete order
+      // Soft-delete both parent order and child items to keep history intact.
       await txn.update(
         'orders',
         {'is_deleted': 1},
@@ -111,7 +114,6 @@ class OrderRepositoryImpl implements OrderRepository {
         whereArgs: [id],
       );
 
-      // Soft or cascade delete order items
       await txn.update(
         'order_items',
         {'is_deleted': 1},
@@ -131,6 +133,6 @@ class OrderRepositoryImpl implements OrderRepository {
       whereArgs: [orderId, 0],
     );
 
-    return itemMaps.map((map) => OrderItem.fromMap(map)).toList();
+    return itemMaps.map(OrderItem.fromMap).toList();
   }
 }

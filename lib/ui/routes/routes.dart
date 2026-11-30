@@ -1,13 +1,35 @@
-class AppRoutes {
-  static const home = '/';
-  static const appSettings = '/app-settings';
-  static const storeSettings = '/store-settings';
-  static const clientsListPage = '/clients-list';
-  static const clientDetail = '/client-detail';
-  static const carriersListPage = '/carriers-list';
-  static const carrierDetail = '/carrier-detail';
-  static const productsListPage = '/products-list';
-  static const productDetail = '/product-detail';
-  static const ordersListPage = '/orders-list';
-  static const orderDetail = '/order-detail';
+/// Centralized route path constants used across navigation flows in the app.
+abstract final class AppRoutes {
+  /// Initial home route.
+  static const String home = '/';
+
+  /// Application preferences route (theme and locale).
+  static const String appSettings = '/app-settings';
+
+  /// Store business profile, address, and geocoding settings route.
+  static const String storeSettings = '/store-settings';
+
+  /// Route displaying all registered clients.
+  static const String clientsListPage = '/clients-list';
+
+  /// Route displaying client details or creation form.
+  static const String clientDetail = '/client-detail';
+
+  /// Route displaying all registered carriers.
+  static const String carriersListPage = '/carriers-list';
+
+  /// Route displaying carrier details or creation form.
+  static const String carrierDetail = '/carrier-detail';
+
+  /// Route displaying the product catalog.
+  static const String productsListPage = '/products-list';
+
+  /// Route displaying product details or creation form.
+  static const String productDetail = '/product-detail';
+
+  /// Route displaying recorded sales orders.
+  static const String ordersListPage = '/orders-list';
+
+  /// Route displaying order details or order checkout flow.
+  static const String orderDetail = '/order-detail';
 }

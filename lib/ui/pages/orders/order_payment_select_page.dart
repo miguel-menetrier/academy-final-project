@@ -2,9 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../entities/order.dart';
+import '../../../../l10n/app_localizations.dart';
 import 'providers/order_detail_provider.dart';
 
+/// Final order checkout step for reviewing totals, choosing payment method and
+/// installments, setting delivery date and notes, and persisting the order.
 class OrderPaymentSelectPage extends StatefulWidget {
+  /// Creates an [OrderPaymentSelectPage].
   const OrderPaymentSelectPage({super.key});
 
   @override
@@ -12,9 +16,13 @@ class OrderPaymentSelectPage extends StatefulWidget {
 }
 
 class _OrderPaymentSelectPageState extends State<OrderPaymentSelectPage> {
-  late TextEditingController _paymentNotesController;
-  late TextEditingController _orderNotesController;
-  late TextEditingController _deliveryDateController;
+  static const int _maxInstallments = 18;
+  static const int _maxPaymentNotesLength = 90;
+  static final RegExp _datePattern = RegExp(r'^(\d{4})-(\d{1,2})-(\d{1,2})$');
+
+  late final TextEditingController _paymentNotesController;
+  late final TextEditingController _orderNotesController;
+  late final TextEditingController _deliveryDateController;
 
   @override
   void initState() {
@@ -37,21 +45,275 @@ class _OrderPaymentSelectPageState extends State<OrderPaymentSelectPage> {
     super.dispose();
   }
 
-  Future<void> _saveOrder(BuildContext context) async {
-    final provider = context.read<OrderDetailProvider>();
-    final success = await provider.saveOrder();
-    if (success && mounted) {
-      // Pop all order creation pages back to OrdersListPage
-      Navigator.of(context).popUntil((route) => route.isFirst);
+  String _formatIsoDate(DateTime date) {
+    final yyyy = date.year.toString().padLeft(4, '0');
+    final mm = date.month.toString().padLeft(2, '0');
+    final dd = date.day.toString().padLeft(2, '0');
+    return '$yyyy-$mm-$dd';
+  }
+
+  String? _formatDeliveryDate(String? raw, AppLocalizations loc) {
+    final trimmed = raw?.trim() ?? '';
+    if (trimmed.isEmpty) {
+      return null;
     }
+
+    final match = _datePattern.firstMatch(trimmed);
+    if (match == null) {
+      throw FormatException(loc.deliveryDateFormatError);
+    }
+
+    final year = int.parse(match.group(1)!);
+    final month = int.parse(match.group(2)!);
+    final day = int.parse(match.group(3)!);
+
+    if (month < 1 || month > 12 || day < 1 || day > 31) {
+      throw FormatException(loc.deliveryDateInvalidError);
+    }
+
+    final parsed = DateTime(year, month, day);
+    if (parsed.year != year || parsed.month != month || parsed.day != day) {
+      throw FormatException(loc.deliveryDateInvalidError);
+    }
+
+    return _formatIsoDate(parsed);
+  }
+
+  Future<void> _pickDeliveryDate(OrderDetailProvider provider) async {
+    final loc = AppLocalizations.of(context)!;
+    String? currentFormatted;
+    try {
+      currentFormatted = _formatDeliveryDate(
+        _deliveryDateController.text,
+        loc,
+      );
+    } on FormatException {
+      currentFormatted = null;
+    }
+
+    final initialDate = currentFormatted != null
+        ? DateTime.parse(currentFormatted)
+        : DateTime.now();
+
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initialDate,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+
+    if (picked == null || !mounted) return;
+
+    final formatted = _formatIsoDate(picked);
+    _deliveryDateController.text = formatted;
+    provider.setDeliveryDate(formatted);
+  }
+
+  Future<void> _saveOrder(BuildContext context) async {
+    final loc = AppLocalizations.of(context)!;
+    final provider = context.read<OrderDetailProvider>();
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+
+    String? formattedDate;
+    try {
+      formattedDate = _formatDeliveryDate(_deliveryDateController.text, loc);
+    } on FormatException catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      return;
+    }
+
+    _deliveryDateController.text = formattedDate ?? '';
+    provider.setDeliveryDate(formattedDate);
+
+    final success = await provider.saveOrder();
+    if (!mounted) return;
+
+    if (success) {
+      navigator.pushNamedAndRemoveUntil(
+        '/orders-list',
+            (route) => route.isFirst,
+      );
+    }
+  }
+
+  String _paymentMethodLabel(AppLocalizations loc, PaymentMethod method) {
+    switch (method) {
+      case PaymentMethod.creditCard:
+        return loc.paymentMethodCreditCard;
+      case PaymentMethod.cash:
+        return loc.paymentMethodCash;
+      case PaymentMethod.bankTransfer:
+        return loc.paymentMethodBankTransfer;
+      case PaymentMethod.pix:
+        return loc.paymentMethodPix;
+    }
+  }
+
+  void _showCartItemsModal(BuildContext context, OrderDetailProvider provider) {
+    final loc = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final items = provider.selectedItems;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(sheetContext).size.height * 0.75,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 12),
+                      decoration: BoxDecoration(
+                        color: theme.dividerColor,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        loc.cartItemsModalTitle(items.length),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 18,
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close),
+                        onPressed: () => Navigator.of(sheetContext).pop(),
+                      ),
+                    ],
+                  ),
+                  const Divider(),
+                  if (items.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 32),
+                      child: Center(child: Text(loc.noItemsInCartMessage)),
+                    )
+                  else
+                    Flexible(
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: items.length,
+                        separatorBuilder: (_, _) => const Divider(height: 16),
+                        itemBuilder: (_, index) {
+                          final draft = items[index];
+                          final hasDiscount = draft.discountPercentage > 0;
+
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      draft.product.name,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 15,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      loc.cartItemLineLabel(
+                                        draft.quantity,
+                                        draft.unitPrice.toStringAsFixed(2),
+                                      ),
+                                      style: TextStyle(
+                                        color: theme.textTheme.bodySmall?.color,
+                                      ),
+                                    ),
+                                    if (hasDiscount) ...[
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        loc.cartItemDiscountLabel(
+                                          draft.discountPercentage
+                                              .toStringAsFixed(1),
+                                          draft.grossTotal.toStringAsFixed(2),
+                                        ),
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: Colors.orange,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Text(
+                                'R\$ ${draft.netTotal.toStringAsFixed(2)}',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 15,
+                                ),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+                  const Divider(height: 20),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        loc.itemsNetTotalLabel,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                      ),
+                      Text(
+                        'R\$ ${provider.itemsNetTotal.toStringAsFixed(2)}',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                          color: Colors.green,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('New Order - Step 4: Payment & Review')),
+      appBar: AppBar(title: Text(loc.orderPaymentSelectTitle)),
       body: Consumer<OrderDetailProvider>(
         builder: (context, provider, _) {
+          final customerName = provider.selectedClient?.name ?? loc.noneValue;
+          final carrierName = provider.selectedCarrier?.name ?? loc.noneValue;
+
           return SingleChildScrollView(
             padding: const EdgeInsets.all(16.0),
             child: Column(
@@ -62,17 +324,19 @@ class _OrderPaymentSelectPageState extends State<OrderPaymentSelectPage> {
                     margin: const EdgeInsets.only(bottom: 16),
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: Colors.red[50],
+                      color: isDark ? Colors.red[950] : Colors.red[50],
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.red[200]!),
+                      border: Border.all(
+                        color: isDark ? Colors.red[800]! : Colors.red[200]!,
+                      ),
                     ),
                     child: Text(
                       provider.errorMessage!,
-                      style: const TextStyle(color: Colors.redAccent),
+                      style: TextStyle(
+                        color: isDark ? Colors.red[200] : Colors.redAccent,
+                      ),
                     ),
                   ),
-
-                // Order Header Summary (Customer & Carrier)
                 Card(
                   elevation: 1,
                   shape: RoundedRectangleBorder(
@@ -83,9 +347,9 @@ class _OrderPaymentSelectPageState extends State<OrderPaymentSelectPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'Order Details Summary',
-                          style: TextStyle(
+                        Text(
+                          loc.orderDetailsSummaryTitle,
+                          style: const TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 16,
                           ),
@@ -101,7 +365,7 @@ class _OrderPaymentSelectPageState extends State<OrderPaymentSelectPage> {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                'Customer: ${provider.selectedClient?.name ?? "None"}',
+                                loc.summaryCustomerLabel(customerName),
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w500,
                                 ),
@@ -120,7 +384,10 @@ class _OrderPaymentSelectPageState extends State<OrderPaymentSelectPage> {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                'Carrier: ${provider.selectedCarrier?.name ?? "None"} (${provider.distanceKm.toStringAsFixed(1)} km)',
+                                loc.summaryCarrierLabel(
+                                  carrierName,
+                                  provider.distanceKm.toStringAsFixed(1),
+                                ),
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w500,
                                 ),
@@ -137,11 +404,21 @@ class _OrderPaymentSelectPageState extends State<OrderPaymentSelectPage> {
                               color: Colors.green,
                             ),
                             const SizedBox(width: 8),
-                            Text(
-                              'Items: ${provider.selectedItems.length} products',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w500,
+                            Expanded(
+                              child: Text(
+                                loc.summaryItemsCountLabel(
+                                  provider.selectedItems.length,
+                                ),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w500,
+                                ),
                               ),
+                            ),
+                            TextButton.icon(
+                              onPressed: () =>
+                                  _showCartItemsModal(context, provider),
+                              icon: const Icon(Icons.visibility, size: 18),
+                              label: Text(loc.viewItemsButton),
                             ),
                           ],
                         ),
@@ -150,23 +427,20 @@ class _OrderPaymentSelectPageState extends State<OrderPaymentSelectPage> {
                   ),
                 ),
                 const SizedBox(height: 16),
-
-                // Financial Summary
                 Card(
-                  color: Colors.grey[50],
                   elevation: 1,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
-                    side: BorderSide(color: Colors.grey[300]!),
+                    side: BorderSide(color: theme.dividerColor),
                   ),
                   child: Padding(
                     padding: const EdgeInsets.all(16.0),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Text(
-                          'Financial Breakdown',
-                          style: TextStyle(
+                        Text(
+                          loc.financialBreakdownTitle,
+                          style: const TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 16,
                           ),
@@ -175,7 +449,7 @@ class _OrderPaymentSelectPageState extends State<OrderPaymentSelectPage> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text('Items Gross Total:'),
+                            Text(loc.itemsGrossTotalLabel),
                             Text(
                               'R\$ ${provider.grossTotal.toStringAsFixed(2)}',
                             ),
@@ -185,9 +459,10 @@ class _OrderPaymentSelectPageState extends State<OrderPaymentSelectPage> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text('Items Net Total:'),
+                            Text(loc.itemsNetTotalLabel),
                             Text(
-                              'R\$ ${provider.itemsNetTotal.toStringAsFixed(2)}',
+                              'R\$ ${provider.itemsNetTotal.toStringAsFixed(2)}'
+                              ,
                             ),
                           ],
                         ),
@@ -195,7 +470,7 @@ class _OrderPaymentSelectPageState extends State<OrderPaymentSelectPage> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text('Shipping Cost:'),
+                            Text(loc.shippingCostBreakdownLabel),
                             Text(
                               'R\$ ${provider.shippingCost.toStringAsFixed(2)}',
                             ),
@@ -207,9 +482,10 @@ class _OrderPaymentSelectPageState extends State<OrderPaymentSelectPage> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Text('Credit Card Surcharge (4%):'),
+                              Text(loc.creditCardSurchargeLabel),
                               Text(
-                                'R\$ ${provider.creditCardSurcharge.toStringAsFixed(2)}',
+                                'R\$ ${provider.creditCardSurcharge.
+                                toStringAsFixed(2)}',
                               ),
                             ],
                           ),
@@ -218,15 +494,16 @@ class _OrderPaymentSelectPageState extends State<OrderPaymentSelectPage> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text(
-                              'Final Order Total:',
-                              style: TextStyle(
+                            Text(
+                              loc.finalOrderTotalLabel,
+                              style: const TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 16,
                               ),
                             ),
                             Text(
-                              'R\$ ${provider.finalOrderTotal.toStringAsFixed(2)}',
+                              'R\$ ${provider.finalOrderTotal.
+                              toStringAsFixed(2)}',
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 18,
@@ -240,7 +517,6 @@ class _OrderPaymentSelectPageState extends State<OrderPaymentSelectPage> {
                   ),
                 ),
                 const SizedBox(height: 24),
-                // Payment Method & Installments
                 Card(
                   elevation: 1,
                   shape: RoundedRectangleBorder(
@@ -251,31 +527,24 @@ class _OrderPaymentSelectPageState extends State<OrderPaymentSelectPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'Payment Method & Installments',
-                          style: TextStyle(
+                        Text(
+                          loc.paymentMethodAndInstallmentsTitle,
+                          style: const TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 16,
                           ),
                         ),
                         const SizedBox(height: 16),
                         DropdownButtonFormField<PaymentMethod>(
-                          value: provider.paymentMethod,
-                          decoration: const InputDecoration(
-                            labelText: 'Payment Method',
-                            border: OutlineInputBorder(),
+                          initialValue: provider.paymentMethod,
+                          decoration: InputDecoration(
+                            labelText: loc.paymentMethodLabel,
+                            border: const OutlineInputBorder(),
                           ),
                           items: PaymentMethod.values.map((method) {
-                            var label = method.name;
-                            if (method == PaymentMethod.creditCard)
-                              label = 'Credit Card';
-                            if (method == PaymentMethod.cash) label = 'Cash';
-                            if (method == PaymentMethod.bankTransfer)
-                              label = 'Bank Transfer (TED/DOC)';
-                            if (method == PaymentMethod.pix) label = 'PIX';
                             return DropdownMenuItem(
                               value: method,
-                              child: Text(label),
+                              child: Text(_paymentMethodLabel(loc, method)),
                             );
                           }).toList(),
                           onChanged: (method) {
@@ -288,27 +557,36 @@ class _OrderPaymentSelectPageState extends State<OrderPaymentSelectPage> {
                             PaymentMethod.creditCard) ...[
                           const SizedBox(height: 16),
                           DropdownButtonFormField<int>(
-                            value: provider.installments,
-                            decoration: const InputDecoration(
-                              labelText: 'Installments (4% surcharge applies)',
-                              border: OutlineInputBorder(),
+                            initialValue: provider.installments,
+                            isExpanded: true,
+                            decoration: InputDecoration(
+                              labelText: loc.installmentsLabel,
+                              border: const OutlineInputBorder(),
                             ),
-                            items: List.generate(18, (index) => index + 1).map((
-                              count,
-                            ) {
+                            items: List.generate(
+                              _maxInstallments,
+                                  (index) => index + 1,
+                            ).map((count) {
                               final allowed = provider.orderUseCase
                                   .validateInstallments(
-                                    paymentMethod: provider.paymentMethod,
-                                    installments: count,
-                                    orderSubtotal: provider.itemsNetTotal,
-                                  );
+                                paymentMethod: provider.paymentMethod,
+                                installments: count,
+                                orderSubtotal: provider.itemsNetTotal,
+                              );
                               return DropdownMenuItem<int>(
                                 value: count,
                                 enabled: allowed,
                                 child: Text(
-                                  '$count installments${allowed ? '' : ' (Min amount not met)'}',
+                                  loc.installmentsOptionLabel(
+                                    count,
+                                    allowed ? '' : loc.minAmountNotMetSuffix,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    color: allowed ? Colors.black : Colors.grey,
+                                    color: allowed
+                                        ? theme.colorScheme.onSurface
+                                        : theme.disabledColor,
                                   ),
                                 ),
                               );
@@ -325,8 +603,6 @@ class _OrderPaymentSelectPageState extends State<OrderPaymentSelectPage> {
                   ),
                 ),
                 const SizedBox(height: 16),
-
-                // Delivery Date & Notes
                 Card(
                   elevation: 1,
                   shape: RoundedRectangleBorder(
@@ -337,9 +613,9 @@ class _OrderPaymentSelectPageState extends State<OrderPaymentSelectPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'Delivery Date & Notes',
-                          style: TextStyle(
+                        Text(
+                          loc.deliveryDateAndNotesTitle,
+                          style: const TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 16,
                           ),
@@ -347,89 +623,69 @@ class _OrderPaymentSelectPageState extends State<OrderPaymentSelectPage> {
                         const SizedBox(height: 16),
                         TextField(
                           controller: _deliveryDateController,
-                          decoration: const InputDecoration(
-                            labelText: 'Delivery Date (YYYY-MM-DD)',
-                            border: OutlineInputBorder(),
-                            hintText: 'e.g., 2025-12-31',
+                          decoration: InputDecoration(
+                            labelText: loc.deliveryDateLabel,
+                            border: const OutlineInputBorder(),
+                            hintText: loc.deliveryDateHint,
+                            suffixIcon: IconButton(
+                              icon: const Icon(Icons.calendar_today),
+                              tooltip: loc.selectDeliveryDateTooltip,
+                              onPressed: () => _pickDeliveryDate(provider),
+                            ),
                           ),
-                          onChanged: (val) => provider.setDeliveryDate(val),
+                          onChanged: provider.setDeliveryDate,
                         ),
                         const SizedBox(height: 16),
                         TextField(
                           controller: _orderNotesController,
-                          decoration: const InputDecoration(
-                            labelText: 'Internal Order Notes (Never in PDF)',
-                            border: OutlineInputBorder(),
+                          decoration: InputDecoration(
+                            labelText: loc.internalOrderNotesLabel,
+                            border: const OutlineInputBorder(),
                           ),
                           maxLines: 2,
-                          onChanged: (val) => provider.setOrderNotes(val),
+                          onChanged: provider.setOrderNotes,
                         ),
                         const SizedBox(height: 16),
                         TextField(
                           controller: _paymentNotesController,
-                          maxLength: 90,
-                          decoration: const InputDecoration(
-                            labelText:
-                                'Payment Notes (Max 90 chars, appears in PDF)',
-                            border: OutlineInputBorder(),
+                          maxLength: _maxPaymentNotesLength,
+                          decoration: InputDecoration(
+                            labelText: loc.paymentNotesLabel,
+                            border: const OutlineInputBorder(),
                           ),
                           maxLines: 2,
-                          onChanged: (val) {
-                            provider.setPaymentNotes(val);
-                          },
+                          onChanged: provider.setPaymentNotes,
                         ),
                       ],
                     ),
                   ),
                 ),
                 const SizedBox(height: 16),
-
-                // // Google Maps Location
-                // ElevatedButton.icon(
-                //   style: ElevatedButton.styleFrom(
-                //     padding: const EdgeInsets.symmetric(vertical: 14),
-                //   ),
-                //   onPressed: () {
-                //     Navigator.push(
-                //       context,
-                //       MaterialPageRoute(
-                //         builder: (_) => OrderMapPage(
-                //           initialLocation: provider.clientCoordinates ?? provider.storeCoordinates,
-                //         ),
-                //       ),
-                //     );
-                //   },
-                //   icon: const Icon(Icons.map),
-                //   label: const Text('View Delivery Location Map (Google Maps)'),
-                // ),
-                // const SizedBox(height: 16),
-
-                // Save / Finalize Button
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 16),
-                    backgroundColor: Theme.of(context).primaryColor,
+                    backgroundColor: theme.colorScheme.primary,
                   ),
                   onPressed: provider.isSaving
                       ? null
                       : () => _saveOrder(context),
                   child: provider.isSaving
                       ? const SizedBox(
-                          width: 24,
-                          height: 24,
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2,
-                          ),
-                        )
-                      : const Text(
-                          'Finalize & Save Order',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
-                        ),
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(
+                      color: Colors.white,
+                      strokeWidth: 2,
+                    ),
+                  )
+                      : Text(
+                    loc.finalizeAndSaveOrderButton,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
                 ),
               ],
             ),

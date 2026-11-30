@@ -2,10 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../entities/carrier.dart';
+import '../../../../l10n/app_localizations.dart';
 import 'order_payment_select_page.dart';
 import 'providers/order_detail_provider.dart';
 
+/// Step in the order flow where the user views route metrics on a map and
+/// selects a shipping [Carrier].
 class OrderCarrierSelectPage extends StatefulWidget {
+  /// Creates an [OrderCarrierSelectPage].
   const OrderCarrierSelectPage({super.key});
 
   @override
@@ -13,51 +18,61 @@ class OrderCarrierSelectPage extends StatefulWidget {
 }
 
 class _OrderCarrierSelectPageState extends State<OrderCarrierSelectPage> {
-  void _showConfirmationDialog(
-    BuildContext context,
-    OrderDetailProvider provider,
-    dynamic carrier,
-  ) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Confirm Carrier'),
-        content: Text(
-          'Do you want to select "${carrier.name}" for this order delivery?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.of(ctx).pop();
-              provider.setSelectedCarrier(carrier);
+  static const LatLng _defaultPosition = LatLng(-27.2833, -48.9500);
 
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => ChangeNotifierProvider.value(
-                    value: provider,
-                    child: const OrderPaymentSelectPage(),
-                  ),
-                ),
-              );
-            },
-            child: const Text('Confirm & Proceed'),
-          ),
-        ],
+  void _navigateToPayment(
+      BuildContext context,
+      OrderDetailProvider provider,
+      ) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ChangeNotifierProvider.value(
+          value: provider,
+          child: const OrderPaymentSelectPage(),
+        ),
       ),
     );
   }
 
+  Future<void> _showConfirmationDialog(
+      BuildContext context,
+      OrderDetailProvider provider,
+      Carrier carrier,
+      ) async {
+    final loc = AppLocalizations.of(context)!;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(loc.confirmCarrierTitle),
+        content: Text(loc.confirmCarrierMessage(carrier.name)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(loc.cancelAction),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(loc.confirmAndProceedAction),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && context.mounted) {
+      provider.setSelectedCarrier(carrier);
+      _navigateToPayment(context, provider);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final defaultPosition = const LatLng(-27.2833, -48.9500);
+    final loc = AppLocalizations.of(context)!;
+    final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('New Order - Step 3: Carrier')),
+      appBar: AppBar(title: Text(loc.orderCarrierSelectTitle)),
       body: Consumer<OrderDetailProvider>(
         builder: (context, provider, _) {
           if (provider.isLoading) {
@@ -65,13 +80,16 @@ class _OrderCarrierSelectPageState extends State<OrderCarrierSelectPage> {
           }
 
           if (provider.carriers.isEmpty) {
-            return const Center(
+            return Center(
               child: Padding(
-                padding: EdgeInsets.all(24.0),
+                padding: const EdgeInsets.all(24.0),
                 child: Text(
-                  'No carriers available. Please register a carrier first in the Carriers module.',
+                  loc.noCarriersAvailableMessage,
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 16, color: Colors.grey),
+                  style: TextStyle(
+                    fontSize: 16,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             );
@@ -79,45 +97,70 @@ class _OrderCarrierSelectPageState extends State<OrderCarrierSelectPage> {
 
           final targetPosition =
               provider.clientCoordinates ??
-              provider.storeCoordinates ??
-              defaultPosition;
+                  provider.storeCoordinates ??
+                  _defaultPosition;
 
           return Column(
             children: [
-              // Delivery Info Bar
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
                   vertical: 12,
                 ),
-                color: Colors.blue[50],
+                color: colorScheme.primaryContainer,
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'Delivery Distance: ${provider.distanceKm.toStringAsFixed(1)} km',
-                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    provider.isLoadingRoute
+                        ? Row(
+                      children: [
+                        SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: colorScheme.onPrimaryContainer,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          loc.calculatingRouteLabel,
+                          style: TextStyle(
+                            color: colorScheme.onPrimaryContainer,
+                          ),
+                        ),
+                      ],
+                    )
+                        : Text(
+                      loc.deliveryDistanceLabel(
+                        provider.distanceKm.toStringAsFixed(1),
+                      ),
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: colorScheme.onPrimaryContainer,
+                      ),
                     ),
-                    if (provider.selectedCarrier != null)
+                    if (provider.selectedCarrier != null &&
+                        !provider.isLoadingRoute)
                       Text(
-                        'Shipping: R\$ ${provider.shippingCost.toStringAsFixed(2)}',
-                        style: const TextStyle(
+                        loc.shippingCostLabel(
+                          provider.shippingCost.toStringAsFixed(2),
+                        ),
+                        style: TextStyle(
                           fontWeight: FontWeight.bold,
-                          color: Colors.green,
+                          color: colorScheme.primary,
                         ),
                       ),
                   ],
                 ),
               ),
-
-              // Embedded Google Map View
               Container(
                 height: 180,
                 margin: const EdgeInsets.all(12.0),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.grey[300]!),
+                  border: Border.all(color: colorScheme.outlineVariant),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: GoogleMap(
@@ -130,7 +173,9 @@ class _OrderCarrierSelectPageState extends State<OrderCarrierSelectPage> {
                       Marker(
                         markerId: const MarkerId('store'),
                         position: provider.storeCoordinates!,
-                        infoWindow: const InfoWindow(title: 'Store Location'),
+                        infoWindow: InfoWindow(
+                          title: loc.storeLocationMarkerTitle,
+                        ),
                         icon: BitmapDescriptor.defaultMarkerWithHue(
                           BitmapDescriptor.hueBlue,
                         ),
@@ -139,29 +184,43 @@ class _OrderCarrierSelectPageState extends State<OrderCarrierSelectPage> {
                       Marker(
                         markerId: const MarkerId('client'),
                         position: provider.clientCoordinates!,
-                        infoWindow: const InfoWindow(
-                          title: 'Customer Delivery Location',
+                        infoWindow: InfoWindow(
+                          title: loc.customerDeliveryLocationMarkerTitle,
                         ),
                         icon: BitmapDescriptor.defaultMarkerWithHue(
                           BitmapDescriptor.hueRed,
                         ),
                       ),
                   },
+                  polylines: {
+                    if (provider.routePoints.isNotEmpty)
+                      Polyline(
+                        polylineId: const PolylineId('delivery_route'),
+                        points: provider.routePoints,
+                        color: colorScheme.primary,
+                        width: 5,
+                      ),
+                  },
                   zoomControlsEnabled: true,
                   myLocationButtonEnabled: false,
                 ),
               ),
-
-              // Carrier Selection Header
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16.0,
+                  vertical: 4.0,
+                ),
                 child: Row(
                   children: [
-                    Icon(Icons.local_shipping, size: 18, color: Colors.blue),
-                    SizedBox(width: 8),
+                    Icon(
+                      Icons.local_shipping,
+                      size: 18,
+                      color: colorScheme.primary,
+                    ),
+                    const SizedBox(width: 8),
                     Text(
-                      'Select a Carrier for Shipping:',
-                      style: TextStyle(
+                      loc.selectCarrierHeader,
+                      style: const TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 15,
                       ),
@@ -169,8 +228,6 @@ class _OrderCarrierSelectPageState extends State<OrderCarrierSelectPage> {
                   ],
                 ),
               ),
-
-              // Carriers List
               Expanded(
                 child: ListView.builder(
                   itemCount: provider.carriers.length,
@@ -185,17 +242,19 @@ class _OrderCarrierSelectPageState extends State<OrderCarrierSelectPage> {
 
                     final estShipping = provider.orderUseCase
                         .calculateShippingCost(
-                          distance: provider.distanceKm,
-                          costPerKm: carrier.costPerKm,
-                          minShippingCost: carrier.minimumPrice,
-                        );
+                      distance: provider.distanceKm,
+                      costPerKm: carrier.costPerKm,
+                      minShippingCost: carrier.minimumPrice,
+                    );
 
                     return Card(
                       elevation: isSelected ? 3 : 1,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                         side: BorderSide(
-                          color: isSelected ? Colors.blue : Colors.transparent,
+                          color: isSelected
+                              ? colorScheme.primary
+                              : Colors.transparent,
                           width: isSelected ? 2 : 1,
                         ),
                       ),
@@ -216,23 +275,30 @@ class _OrderCarrierSelectPageState extends State<OrderCarrierSelectPage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const SizedBox(height: 2),
-                            Text('CNPJ: ${carrier.cnpj}'),
+                            Text(loc.carrierCnpjLabel(carrier.cnpj)),
                             Text(
-                              'Cost per km: R\$ ${carrier.costPerKm.toStringAsFixed(2)} | Min: R\$ ${carrier.minimumPrice.toStringAsFixed(2)}',
+                              loc.carrierCostAndMinLabel(
+                                carrier.costPerKm.toStringAsFixed(2),
+                                carrier.minimumPrice.toStringAsFixed(2),
+                              ),
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              'Estimated Shipping: R\$ ${estShipping.toStringAsFixed(2)}',
-                              style: const TextStyle(
+                              loc.estimatedShippingLabel(
+                                estShipping.toStringAsFixed(2),
+                              ),
+                              style: TextStyle(
                                 fontWeight: FontWeight.bold,
-                                color: Colors.green,
+                                color: colorScheme.tertiary,
                               ),
                             ),
                           ],
                         ),
                         trailing: Icon(
                           isSelected ? Icons.check_circle : Icons.chevron_right,
-                          color: isSelected ? Colors.blue : Colors.grey,
+                          color: isSelected
+                              ? colorScheme.primary
+                              : colorScheme.onSurfaceVariant,
                         ),
                         onTap: () {
                           provider.setSelectedCarrier(carrier);
@@ -251,27 +317,17 @@ class _OrderCarrierSelectPageState extends State<OrderCarrierSelectPage> {
         builder: (context, provider, _) {
           return Container(
             padding: const EdgeInsets.all(16.0),
-            color: Colors.white,
+            color: colorScheme.surface,
             child: ElevatedButton(
               style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
               onPressed: provider.selectedCarrier == null
                   ? null
-                  : () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => ChangeNotifierProvider.value(
-                            value: provider,
-                            child: const OrderPaymentSelectPage(),
-                          ),
-                        ),
-                      );
-                    },
-              child: const Text(
-                'Proceed to Payment & Summary',
-                style: TextStyle(fontSize: 16),
+                  : () => _navigateToPayment(context, provider),
+              child: Text(
+                loc.proceedToPaymentAndSummaryButton,
+                style: const TextStyle(fontSize: 16),
               ),
             ),
           );

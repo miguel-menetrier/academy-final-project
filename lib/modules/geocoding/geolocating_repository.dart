@@ -1,9 +1,13 @@
 import '../../database/geocoding_datasource.dart';
 import 'geolocating_spec.dart';
 
+/// Repository implementation that delegates address geocoding to
+/// [GeocodingPackageDataSource].
 class GeocodingRepositoryImpl implements GeocodingRepository {
+  /// Data source used to resolve street addresses into geographic coordinates.
   final GeocodingPackageDataSource geocodingPackageDataSource;
 
+  /// Creates a [GeocodingRepositoryImpl] backed by [geocodingPackageDataSource]
   GeocodingRepositoryImpl(this.geocodingPackageDataSource);
 
   @override

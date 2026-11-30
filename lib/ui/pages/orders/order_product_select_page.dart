@@ -2,10 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../entities/product.dart';
+import '../../../../l10n/app_localizations.dart';
 import 'order_carrier_select_page.dart';
 import 'providers/order_detail_provider.dart';
 
+/// Step in the order flow where the user selects [Product] items and sets
+/// quantity and discount percentage for each.
 class OrderSelectProductsPage extends StatefulWidget {
+  /// Creates an [OrderSelectProductsPage].
   const OrderSelectProductsPage({super.key});
 
   @override
@@ -14,145 +18,179 @@ class OrderSelectProductsPage extends StatefulWidget {
 }
 
 class _OrderSelectProductsPageState extends State<OrderSelectProductsPage> {
-  void _showItemConfigDialog(
-    BuildContext context,
-    Product product, {
-    int initialQty = 1,
-    double initialDiscount = 0.0,
-  }) {
+  static const double _minDiscountPercentage = 0.0;
+  static const double _maxDiscountPercentage = 100.0;
+
+  void _navigateToCarrierSelect(
+      BuildContext context,
+      OrderDetailProvider provider,
+      ) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ChangeNotifierProvider.value(
+          value: provider,
+          child: const OrderCarrierSelectPage(),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showItemConfigDialog(
+      BuildContext context,
+      Product product, {
+        int initialQty = 1,
+        double initialDiscount = 0.0,
+      }) async {
+    final loc = AppLocalizations.of(context)!;
     final provider = context.read<OrderDetailProvider>();
+    final messenger = ScaffoldMessenger.of(context);
     final qtyController = TextEditingController(text: initialQty.toString());
     final discountController = TextEditingController(
       text: initialDiscount.toString(),
     );
 
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(product.name),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Unit Price: R\$ ${product.price.toStringAsFixed(2)}',
-              style: const TextStyle(fontWeight: FontWeight.bold),
+    try {
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(product.name),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                loc.unitPriceLabel(product.price.toStringAsFixed(2)),
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: qtyController,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: loc.quantityLabel,
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: discountController,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: InputDecoration(
+                  labelText: loc.discountPercentageLabel,
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(loc.cancelAction),
             ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: qtyController,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Quantity',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: discountController,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              decoration: const InputDecoration(
-                labelText: 'Discount Percentage (%)',
-                border: OutlineInputBorder(),
-              ),
+            ElevatedButton(
+              onPressed: () {
+                final qty = int.tryParse(qtyController.text.trim()) ?? 1;
+                final normalizedDiscount = discountController.text
+                    .trim()
+                    .replaceAll(',', '.');
+                final discount = double.tryParse(normalizedDiscount) ?? 0.0;
+
+                if (qty <= 0) {
+                  messenger.showSnackBar(
+                    SnackBar(content: Text(loc.quantityMustBeGreaterThanZero)),
+                  );
+                  return;
+                }
+                if (discount < _minDiscountPercentage ||
+                    discount > _maxDiscountPercentage) {
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: Text(loc.discountMustBeBetweenZeroAndHundred),
+                    ),
+                  );
+                  return;
+                }
+
+                provider.addOrUpdateItem(product, qty, discount);
+                Navigator.of(dialogContext).pop();
+              },
+              child: Text(loc.addToOrderButton),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final qty = int.tryParse(qtyController.text) ?? 1;
-              final discount = double.tryParse(discountController.text) ?? 0.0;
-
-              if (qty <= 0) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Quantity must be greater than zero.'),
-                  ),
-                );
-                return;
-              }
-              if (discount < 0 || discount > 100) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Discount must be between 0% and 100%.'),
-                  ),
-                );
-                return;
-              }
-
-              provider.addOrUpdateItem(product, qty, discount);
-              Navigator.of(ctx).pop();
-            },
-            child: const Text('Add to Order'),
-          ),
-        ],
-      ),
-    );
+      );
+    } finally {
+      qtyController.dispose();
+      discountController.dispose();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context)!;
+    final colorScheme = Theme.of(context).colorScheme;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('New Order - Step 2: Products')),
+      appBar: AppBar(title: Text(loc.orderSelectProductsTitle)),
       body: Consumer<OrderDetailProvider>(
         builder: (context, provider, _) {
           if (provider.products.isEmpty) {
-            return const Center(
+            return Center(
               child: Text(
-                'No products found in the catalog.',
-                style: TextStyle(fontSize: 16, color: Colors.grey),
+                loc.noProductsInCatalog,
+                style: TextStyle(
+                  fontSize: 16,
+                  color: colorScheme.onSurfaceVariant,
+                ),
               ),
             );
           }
 
           return Column(
             children: [
-              // Selected Items Preview Header
               if (provider.selectedItems.isNotEmpty)
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
                     vertical: 12,
                   ),
-                  color: Colors.blue[50],
+                  color: colorScheme.primaryContainer,
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'Items Added: ${provider.selectedItems.length}',
-                        style: const TextStyle(fontWeight: FontWeight.bold),
+                        loc.itemsAddedLabel(provider.selectedItems.length),
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: colorScheme.onPrimaryContainer,
+                        ),
                       ),
                       Text(
-                        'Subtotal: R\$ ${provider.netTotal.toStringAsFixed(2)}',
-                        style: const TextStyle(
+                        loc.subtotalLabel(provider.netTotal.toStringAsFixed(2)),
+                        style: TextStyle(
                           fontWeight: FontWeight.bold,
-                          color: Colors.green,
+                          color: colorScheme.primary,
                         ),
                       ),
                     ],
                   ),
                 ),
-
-              // Products Catalog List
               Expanded(
                 child: ListView.builder(
                   padding: const EdgeInsets.all(12.0),
                   itemCount: provider.products.length,
                   itemBuilder: (context, index) {
                     final product = provider.products[index];
-                    final matchingItems = provider.selectedItems.where(
-                      (item) => item.product.id == product.id,
-                    );
-                    final existingItem = matchingItems.isEmpty
-                        ? null
-                        : matchingItems.first;
+                    OrderDetailItemDraft? existingItem;
+                    for (final item in provider.selectedItems) {
+                      if (item.product.id == product.id) {
+                        existingItem = item;
+                        break;
+                      }
+                    }
 
                     return Card(
                       elevation: 1,
@@ -163,22 +201,32 @@ class _OrderSelectProductsPageState extends State<OrderSelectProductsPage> {
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
                         subtitle: Text(
-                          'Brand: ${product.brand} | Price: R\$ ${product.price.toStringAsFixed(2)}',
+                          loc.productCatalogSubtitle(
+                            product.brand,
+                            product.price.toStringAsFixed(2),
+                          ),
                         ),
                         trailing: existingItem != null
                             ? Chip(
-                                label: Text(
-                                  '${existingItem.quantity}x (${existingItem.discountPercentage}% off)',
-                                ),
-                                backgroundColor: Colors.green[100],
-                              )
+                          label: Text(
+                            loc.selectedItemChipLabel(
+                              existingItem.quantity,
+                              existingItem.discountPercentage.toString(),
+                            ),
+                            style: TextStyle(
+                              color: colorScheme.onSecondaryContainer,
+                            ),
+                          ),
+                          backgroundColor: colorScheme.secondaryContainer,
+                          side: BorderSide.none,
+                        )
                             : const Icon(Icons.add_shopping_cart),
                         onTap: () => _showItemConfigDialog(
                           context,
                           product,
                           initialQty: existingItem?.quantity ?? 1,
                           initialDiscount:
-                              existingItem?.discountPercentage ?? 0.0,
+                          existingItem?.discountPercentage ?? 0.0,
                         ),
                       ),
                     );
@@ -193,27 +241,17 @@ class _OrderSelectProductsPageState extends State<OrderSelectProductsPage> {
         builder: (context, provider, _) {
           return Container(
             padding: const EdgeInsets.all(16.0),
-            color: Colors.white,
+            color: colorScheme.surface,
             child: ElevatedButton(
               style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
               onPressed: provider.selectedItems.isEmpty
                   ? null
-                  : () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => ChangeNotifierProvider.value(
-                            value: provider,
-                            child: const OrderCarrierSelectPage(),
-                          ),
-                        ),
-                      );
-                    },
-              child: const Text(
-                'Proceed to Carrier Selection',
-                style: TextStyle(fontSize: 16),
+                  : () => _navigateToCarrierSelect(context, provider),
+              child: Text(
+                loc.proceedToCarrierSelectionButton,
+                style: const TextStyle(fontSize: 16),
               ),
             ),
           );

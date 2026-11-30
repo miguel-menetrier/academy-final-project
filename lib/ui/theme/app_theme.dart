@@ -1,23 +1,32 @@
 import 'package:flutter/material.dart';
 
-class AppTheme {
-  static final ThemeData lightTheme = ThemeData(
+/// Shared light and dark [ThemeData] configurations for the application.
+abstract final class AppTheme {
+  static const Color _seedColor = Colors.indigo;
+
+  static final ColorScheme _lightColorScheme = ColorScheme.fromSeed(
+    seedColor: _seedColor,
     brightness: Brightness.light,
-    colorScheme: ColorScheme.fromSeed(
-      seedColor: Colors.indigo,
-      brightness: Brightness.light,
-    ),
-    scaffoldBackgroundColor: Colors.grey[50],
-    useMaterial3: true,
   );
 
-  static final ThemeData darkTheme = ThemeData(
+  static final ColorScheme _darkColorScheme = ColorScheme.fromSeed(
+    seedColor: _seedColor,
     brightness: Brightness.dark,
-    colorScheme: ColorScheme.fromSeed(
-      seedColor: Colors.indigo,
-      brightness: Brightness.dark,
-    ),
-    scaffoldBackgroundColor: Colors.grey[900],
+  );
+
+  /// Material 3 light theme used when dark mode is disabled.
+  static final ThemeData lightTheme = ThemeData(
     useMaterial3: true,
+    brightness: Brightness.light,
+    colorScheme: _lightColorScheme,
+    scaffoldBackgroundColor: Colors.grey[50],
+  );
+
+  /// Material 3 dark theme used when dark mode is enabled.
+  static final ThemeData darkTheme = ThemeData(
+    useMaterial3: true,
+    brightness: Brightness.dark,
+    colorScheme: _darkColorScheme,
+    scaffoldBackgroundColor: Colors.grey[900],
   );
 }

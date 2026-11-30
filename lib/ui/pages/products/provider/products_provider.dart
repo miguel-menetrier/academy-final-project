@@ -3,23 +3,28 @@ import 'package:flutter/foundation.dart';
 import '../../../../entities/product.dart';
 import '../../../../modules/products/products_spec.dart';
 
+/// State provider for loading and exposing catalog [Product] entries.
 class ProductsProvider extends ChangeNotifier {
+  /// Use case for retrieving products.
   final ProductUseCase productUseCase;
 
+  /// Creates a [ProductsProvider] with the required [productUseCase].
   ProductsProvider({required this.productUseCase});
 
   List<Product> _products = [];
-
-  List<Product> get products => _products;
-
   bool _isLoading = false;
-
-  bool get isLoading => _isLoading;
-
   String? _errorMessage;
 
+  /// Loaded products available in the catalog.
+  List<Product> get products => List.unmodifiable(_products);
+
+  /// Whether a product load operation is in progress.
+  bool get isLoading => _isLoading;
+
+  /// Latest error message from a failed product load, if any.
   String? get errorMessage => _errorMessage;
 
+  /// Fetches all products and updates loading, data, and error state.
   Future<void> loadProducts() async {
     _isLoading = true;
     _errorMessage = null;
@@ -28,19 +33,9 @@ class ProductsProvider extends ChangeNotifier {
     try {
       _products = await productUseCase.getAllProducts();
     } catch (e) {
-      _errorMessage = 'Failed to load products: ${e.toString()}';
+      _errorMessage = 'Failed to load products: $e';
     } finally {
       _isLoading = false;
-      notifyListeners();
-    }
-  }
-
-  Future<void> deleteProduct(int id) async {
-    try {
-      await productUseCase.deleteProduct(id);
-      await loadProducts();
-    } catch (e) {
-      _errorMessage = 'Failed to delete product: ${e.toString()}';
       notifyListeners();
     }
   }

@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../l10n/app_localizations.dart';
 import 'provider/clients_provider.dart';
 
+/// Screen displaying all active clients with navigation to create or inspect
+/// individual client records.
 class ClientsListPage extends StatefulWidget {
+  /// Creates a [ClientsListPage].
   const ClientsListPage({super.key});
 
   @override
@@ -15,15 +19,37 @@ class _ClientsListPageState extends State<ClientsListPage> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       context.read<ClientsProvider>().loadClients();
     });
   }
 
+  Future<void> _openClientDetail({int? clientId}) async {
+    final provider = context.read<ClientsProvider>();
+    await Navigator.pushNamed(
+      context,
+      '/client-detail',
+      arguments: clientId,
+    );
+    if (!mounted) return;
+    await provider.loadClients();
+  }
+
+  String _formatLocation(String? city, String? state) {
+    final parts = <String>[
+      if (city != null && city.trim().isNotEmpty) city.trim(),
+      if (state != null && state.trim().isNotEmpty) state.trim(),
+    ];
+    return parts.join(', ');
+  }
+
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context)!;
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Clients'),
+        title: Text(loc.clientsListTitle),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -41,10 +67,16 @@ class _ClientsListPageState extends State<ClientsListPage> {
             return Center(
               child: Padding(
                 padding: const EdgeInsets.all(16.0),
-                child: Text(
-                  provider.errorMessage!,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.redAccent),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      provider.errorMessage!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.redAccent),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                 ),
               ),
             );
@@ -61,89 +93,70 @@ class _ClientsListPageState extends State<ClientsListPage> {
                     color: Colors.grey,
                   ),
                   const SizedBox(height: 16),
-                  const Text(
-                    'No clients found.',
-                    style: TextStyle(fontSize: 18, color: Colors.grey),
+                  Text(
+                    loc.noClientsFound,
+                    style: const TextStyle(fontSize: 18, color: Colors.grey),
                   ),
                   const SizedBox(height: 16),
                   ElevatedButton.icon(
-                    onPressed: () {
-                      // Navigate to client detail/form page for creation
-                      Navigator.pushNamed(context, '/client-detail').then((_) {
-                        provider.loadClients();
-                      });
-                    },
+                    onPressed: _openClientDetail,
                     icon: const Icon(Icons.add),
-                    label: const Text('Add Client'),
+                    label: Text(loc.addClientButton),
                   ),
                 ],
               ),
             );
           }
 
-          return ListView.builder(
-            itemCount: provider.clients.length,
-            padding: const EdgeInsets.all(12.0),
-            itemBuilder: (context, index) {
-              final client = provider.clients[index];
-              final locationText = [
-                if (client.city != null && client.city!.isNotEmpty) client.city,
-                if (client.state != null && client.state!.isNotEmpty)
-                  client.state,
-              ].join(', ');
+          return RefreshIndicator(
+            onRefresh: provider.loadClients,
+            child: ListView.builder(
+              itemCount: provider.clients.length,
+              padding: const EdgeInsets.all(12.0),
+              itemBuilder: (context, index) {
+                final client = provider.clients[index];
+                final locationText = _formatLocation(client.city, client.state);
 
-              return Card(
-                elevation: 1,
-                margin: const EdgeInsets.symmetric(vertical: 6.0),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: ListTile(
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16.0,
-                    vertical: 8.0,
+                return Card(
+                  elevation: 1,
+                  margin: const EdgeInsets.symmetric(vertical: 6.0),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  title: Text(
-                    client.name,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16.0,
+                      vertical: 8.0,
                     ),
-                  ),
-                  subtitle: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SizedBox(height: 4),
-                      Text('CNPJ: ${client.cnpj}'),
-                      if (locationText.isNotEmpty) ...[
-                        const SizedBox(height: 2),
-                        Text('Location: $locationText'),
+                    title: Text(
+                      client.name,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SizedBox(height: 4),
+                        Text(loc.clientCnpjLabel(client.cnpj)),
+                        if (locationText.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(loc.clientLocationLabel(locationText)),
+                        ],
                       ],
-                    ],
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => _openClientDetail(clientId: client.id),
                   ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () {
-                    // Navigate to detail page, passing client id or object
-                    Navigator.pushNamed(
-                      context,
-                      '/client-detail',
-                      arguments: client.id,
-                    ).then((_) {
-                      provider.loadClients();
-                    });
-                  },
-                ),
-              );
-            },
+                );
+              },
+            ),
           );
         },
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          Navigator.pushNamed(context, '/client-detail').then((_) {
-            context.read<ClientsProvider>().loadClients();
-          });
-        },
+        onPressed: _openClientDetail,
         child: const Icon(Icons.add),
       ),
     );

@@ -4,9 +4,12 @@ import '../../../database/database_helper.dart';
 import '../../entities/carrier.dart';
 import 'carriers_spec.dart';
 
+/// SQLite-backed implementation of [CarriersRepository].
 class CarriersRepositoryImpl implements CarriersRepository {
+  /// Database provider used to execute carrier queries.
   final DatabaseHelper databaseHelper;
 
+  /// Creates a [CarriersRepositoryImpl] with the given [databaseHelper].
   CarriersRepositoryImpl({required this.databaseHelper});
 
   @override
@@ -36,7 +39,7 @@ class CarriersRepositoryImpl implements CarriersRepository {
   @override
   Future<void> deleteCarrier(int id) async {
     final db = await databaseHelper.database;
-    // Implements soft delete based on table schema
+    // Soft-delete preserves historical order references.
     await db.update(
       'carriers',
       {'is_deleted': 1},
@@ -75,9 +78,11 @@ class CarriersRepositoryImpl implements CarriersRepository {
     final db = await databaseHelper.database;
     final cleanCnpj = cnpj.replaceAll(RegExp(r'\D'), '');
 
-    String query =
-        'SELECT COUNT(*) as count FROM carriers WHERE REPLACE(REPLACE(REPLACE(cnpj, ".", ""), "/", ""), "-", "") = ? AND is_deleted = 0';
-    List<dynamic> args = [cleanCnpj];
+    var query =
+        'SELECT COUNT(*) as count FROM carriers '
+        'WHERE REPLACE(REPLACE(REPLACE(cnpj, ".", ""), "/", ""), "-", "") = ? '
+        'AND is_deleted = 0';
+    final args = <dynamic>[cleanCnpj];
 
     if (excludeCarrierId != null) {
       query += ' AND id != ?';

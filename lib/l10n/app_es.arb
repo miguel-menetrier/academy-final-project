@@ -4,5 +4,479 @@
 "testPageTitle": "Página de Prueba",
 "darkMode": "Modo Oscuro",
 "language": "Idioma",
-"testContent": "¡Esta página verifica que tu tema y tu idioma persisten globalmente!"
+  "homeTitle": "Inicio",
+  "settingsTooltip": "Configuración",
+  "storeSettingsMenu": "Configuración de la Tienda",
+  "productsMenu": "Productos",
+  "clientsMenu": "Clientes",
+  "carriersMenu": "Transportistas",
+  "ordersMenu": "Pedidos",
+
+    "storeSettingsTitle": "Configuración de la Tienda",
+    "storeSettingsSaved": "¡Configuración de la tienda guardada con éxito!",
+    "pleaseEnterCnpjFirst": "Ingresa un CNPJ primero.",
+    "cnpjFetchedSuccess": "¡Datos de la empresa obtenidos con éxito!",
+    "pleaseEnterCepFirst": "Ingresa un CEP primero.",
+    "addressFetchedSuccess": "¡Dirección obtenida con éxito!",
+    "coordinatesFetchedSuccess": "¡Coordenadas obtenidas con éxito!",
+    "cnpjLabel": "CNPJ",
+    "cnpjRequired": "El CNPJ es obligatorio",
+    "fetchCnpjTooltip": "Buscar datos del CNPJ",
+    "storeNameLabel": "Nombre de la Tienda",
+    "storeNameRequired": "El nombre de la tienda es obligatorio",
+    "corporateNameLabel": "Razón Social",
+    "corporateNameRequired": "La razón social es obligatoria",
+    "storeAddressSection": "Dirección de la Tienda",
+    "cepLabel": "CEP",
+    "cepRequired": "El CEP es obligatorio",
+    "fetchCepTooltip": "Buscar dirección por CEP",
+    "streetLabel": "Calle",
+    "streetRequired": "La calle es obligatoria",
+    "numberLabel": "Número",
+    "numberRequired": "El número es obligatorio",
+    "cityLabel": "Ciudad",
+    "cityRequired": "La ciudad es obligatoria",
+    "stateLabel": "Estado",
+    "stateRequired": "El estado es obligatorio",
+    "storeCoordinatesSection": "Coordenadas de la Tienda",
+    "latitudeLabel": "Latitud",
+    "latitudeRequired": "Latitud obligatoria",
+    "longitudeLabel": "Longitud",
+    "longitudeRequired": "Longitud obligatoria",
+    "fetchCoordinatesButton": "Buscar Coordenadas",
+    "takePhotoOption": "Tomar una foto",
+    "chooseFromGalleryOption": "Elegir de la galería",
+
+
+
+
+  "productsListTitle": "Productos",
+  "refreshTooltip": "Actualizar",
+  "noProductsFound": "No se encontraron productos.",
+  "addProductButton": "Agregar Producto",
+  "productBrandLabel": "Marca: {brand}",
+  "@productBrandLabel": {
+    "placeholders": {
+      "brand": {
+        "type": "String"
+      }
+    }
+  },
+  "productPriceLabel": "Precio: ${price}",
+  "@productPriceLabel": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "newProductTitle": "Nuevo Producto",
+    "productDetailsTitle": "Detalles del Producto",
+    "takePictureOption": "Tomar una foto",
+    "chooseFromGalleryOption": "Elegir de la galería",
+    "productSavedSuccess": "¡Producto guardado con éxito!",
+    "deleteProductTitle": "Eliminar Producto",
+    "deleteProductConfirmation": "¿Estás seguro de que deseas eliminar este producto?",
+    "cancelAction": "Cancelar",
+    "deleteAction": "Eliminar",
+    "productDeletedSuccess": "¡Producto eliminado con éxito!",
+    "newImageBadge": "Nuevo",
+    "productImagesSection": "Imágenes del Producto",
+    "tapToViewLabel": "Toca para ver",
+    "noImagesAvailable": "No hay imágenes disponibles",
+    "addImageLabel": "Agregar Imagen",
+    "saveTooltip": "Guardar",
+    "deleteTooltip": "Eliminar",
+    "editProductTooltip": "Editar Producto",
+    "productNameLabel": "Nombre del Producto *",
+    "pleaseEnterProductName": "Ingresa el nombre del producto",
+    "brandLabel": "Marca *",
+    "pleaseEnterBrand": "Ingresa la marca",
+    "priceLabel": "Precio *",
+    "pricePrefix": "$ ",
+    "pleaseEnterPrice": "Ingresa el precio",
+    "pleaseEnterValidPrice": "Ingresa un precio positivo válido",
+    "barcodeLabel": "Código de Barras",
+    "pleaseEnterBarcode": "Ingresa un código de barras",
+    "descriptionOptionalLabel": "Descripción (Opcional)",
+    "removeImageTooltip": "Eliminar imagen",
+    "newClientTitle": "Nuevo Cliente",
+      "clientDetailsTitle": "Detalles del Cliente",
+      "pleaseEnterCnpjFirst": "Ingresa un CNPJ primero.",
+      "cnpjFetchedSuccess": "¡Datos de la empresa obtenidos con éxito!",
+      "pleaseEnterCepFirst": "Ingresa un CEP primero.",
+      "addressFetchedSuccess": "¡Dirección obtenida con éxito!",
+      "coordinatesFetchedSuccess": "¡Coordenadas obtenidas con éxito!",
+      "clientSavedSuccess": "¡Cliente guardado con éxito!",
+      "deleteClientTitle": "Eliminar Cliente",
+      "deleteClientConfirmation": "¿Estás seguro de que deseas eliminar este cliente?",
+      "cancelAction": "Cancelar",
+      "deleteAction": "Eliminar",
+      "clientDeletedSuccess": "¡Cliente eliminado con éxito!",
+      "cnpjLabel": "CNPJ",
+      "cnpjRequired": "El CNPJ es obligatorio",
+      "fetchCnpjTooltip": "Buscar datos del CNPJ",
+      "clientNameLabel": "Nombre del Cliente",
+      "clientNameRequired": "El nombre del cliente es obligatorio",
+      "corporateNameLabel": "Razón Social",
+      "corporateNameRequired": "La razón social es obligatoria",
+      "phoneLabel": "Teléfono",
+      "pleaseEnterPhoneNumber": "Ingresa un número de teléfono",
+      "pleaseEnterValidPhoneNumber": "Ingresa un número de teléfono válido",
+      "emailLabel": "Correo electrónico",
+      "pleaseEnterEmail": "Ingresa un correo electrónico",
+      "pleaseEnterValidEmail": "Ingresa un correo electrónico válido",
+      "businessTypeLabel": "Tipo de Negocio",
+      "businessTypeGym": "Gimnasio",
+      "businessTypeSchool": "Escuela",
+      "businessTypeOther": "Otro",
+      "pleaseSelectBusinessType": "Selecciona un tipo de negocio",
+      "addressInformationSection": "Información de Dirección",
+      "cepLabel": "CEP",
+      "fetchCepTooltip": "Buscar dirección por CEP",
+      "streetLabel": "Calle",
+      "numberLabel": "Número",
+      "cityLabel": "Ciudad",
+      "stateLabel": "Estado",
+      "coordinatesSection": "Coordenadas",
+      "latitudeLabel": "Latitud",
+      "longitudeLabel": "Longitud",
+      "fetchCoordinatesButton": "Buscar Coordenadas",
+      "clientsListTitle": "Clientes",
+        "noClientsFound": "No se encontraron clientes.",
+        "addClientButton": "Agregar Cliente",
+        "clientCnpjLabel": "CNPJ: {cnpj}",
+        "@clientCnpjLabel": {
+          "placeholders": {
+            "cnpj": {
+              "type": "String"
+            }
+          }
+        },
+        "clientLocationLabel": "Ubicación: {location}",
+        "@clientLocationLabel": {
+          "placeholders": {
+            "location": {
+              "type": "String"
+            }
+          }
+        },
+        "carriersListTitle": "Transportistas",
+          "noCarriersFound": "No se encontraron transportistas.",
+          "addCarrierButton": "Agregar Transportista",
+          "carrierCnpjLabel": "CNPJ: {cnpj}",
+          "@carrierCnpjLabel": {
+            "placeholders": {
+              "cnpj": {
+                "type": "String"
+              }
+            }
+          },
+          "carrierRatesLabel": "Costo/km: R$ {costPerKm} | Precio Mín.: R$ {minimumPrice}",
+          "@carrierRatesLabel": {
+            "placeholders": {
+              "costPerKm": {
+                "type": "String"
+              },
+              "minimumPrice": {
+                "type": "String"
+              }
+            }
+          },
+          "newCarrierTitle": "Nueva Transportista",
+            "carrierDetailsTitle": "Detalles de la Transportista",
+            "pleaseEnterCnpjFirst": "Ingresa un CNPJ primero.",
+            "cnpjFetchedSuccess": "¡Datos de la empresa obtenidos con éxito!",
+            "carrierSavedSuccess": "¡Transportista guardada con éxito!",
+            "deleteCarrierTitle": "Eliminar Transportista",
+            "deleteCarrierConfirmation": "¿Estás seguro de que deseas eliminar esta transportista?",
+            "cancelAction": "Cancelar",
+            "deleteAction": "Eliminar",
+            "carrierDeletedSuccess": "¡Transportista eliminada con éxito!",
+            "cnpjLabel": "CNPJ",
+            "cnpjRequired": "El CNPJ es obligatorio",
+            "fetchCnpjTooltip": "Buscar datos del CNPJ",
+            "carrierNameLabel": "Nombre de la Transportista",
+            "carrierNameRequired": "El nombre de la transportista es obligatorio",
+            "corporateNameLabel": "Razón Social",
+            "corporateNameRequired": "La razón social es obligatoria",
+            "phoneLabel": "Teléfono",
+            "pleaseEnterPhoneNumber": "Ingresa un número de teléfono",
+            "pleaseEnterValidPhoneNumber": "Ingresa un número de teléfono válido",
+            "emailLabel": "Correo electrónico",
+            "pleaseEnterEmail": "Ingresa un correo electrónico",
+            "pleaseEnterValidEmail": "Ingresa un correo electrónico válido",
+            "costPerKmLabel": "Costo por KM (R$)",
+            "minimumPriceLabel": "Precio Mínimo (R$)",
+            "requiredField": "Obligatorio",
+            "invalidValue": "Valor inválido",
+            "ordersListTitle": "Pedidos",
+              "noOrdersFound": "No se encontraron pedidos.",
+              "createOrderButton": "Crear Pedido",
+              "orderIdentifierLabel": "Pedido #{identifier}",
+              "@orderIdentifierLabel": {
+                "placeholders": {
+                  "identifier": {
+                    "type": "String"
+                  }
+                }
+              },
+              "orderClientLabel": "Cliente: {clientName}",
+              "@orderClientLabel": {
+                "placeholders": {
+                  "clientName": {
+                    "type": "String"
+                  }
+                }
+              },
+              "orderDeliveryDateLabel": "Fecha de Entrega: {deliveryDate}",
+              "@orderDeliveryDateLabel": {
+                "placeholders": {
+                  "deliveryDate": {
+                    "type": "String"
+                  }
+                }
+              },
+              "deliveryDateNotSet": "No definida",
+              "orderSelectClientTitle": "Paso 1: Cliente",
+                "confirmCustomerTitle": "Confirmar Cliente",
+                "confirmCustomerMessage": "¿Deseas seleccionar \"{customerName}\" para este pedido?",
+                "@confirmCustomerMessage": {
+                  "placeholders": {
+                    "customerName": {
+                      "type": "String"
+                    }
+                  }
+                },
+                "cancelAction": "Cancelar",
+                "confirmAndProceedAction": "Confirmar y Continuar",
+                "noCustomersFoundMessage": "No se encontraron clientes. Agrega un cliente primero.",
+                "customerCnpjLabel": "CNPJ: {cnpj}",
+                "@customerCnpjLabel": {
+                  "placeholders": {
+                    "cnpj": {
+                      "type": "String"
+                    }
+                  }
+                },
+                "customerCityLabel": "Ciudad: {city}",
+                "@customerCityLabel": {
+                  "placeholders": {
+                    "city": {
+                      "type": "String"
+                    }
+                  }
+                },
+                "orderSelectProductsTitle": "Paso 2: Productos",
+                  "unitPriceLabel": "Precio Unitario: R$ {price}",
+                  "@unitPriceLabel": {
+                    "placeholders": {
+                      "price": {
+                        "type": "String"
+                      }
+                    }
+                  },
+                  "quantityLabel": "Cantidad",
+                  "discountPercentageLabel": "Porcentaje de Descuento (%)",
+                  "cancelAction": "Cancelar",
+                  "quantityMustBeGreaterThanZero": "La cantidad debe ser mayor que cero.",
+                  "discountMustBeBetweenZeroAndHundred": "El descuento debe estar entre 0% y 100%.",
+                  "addToOrderButton": "Agregar al Pedido",
+                  "noProductsInCatalog": "No se encontraron productos en el catálogo.",
+                  "itemsAddedLabel": "Artículos Agregados: {count}",
+                  "@itemsAddedLabel": {
+                    "placeholders": {
+                      "count": {
+                        "type": "int"
+                      }
+                    }
+                  },
+                  "subtotalLabel": "Subtotal: R$ {subtotal}",
+                  "@subtotalLabel": {
+                    "placeholders": {
+                      "subtotal": {
+                        "type": "String"
+                      }
+                    }
+                  },
+                  "productCatalogSubtitle": "Marca: {brand} | Precio: R$ {price}",
+                  "@productCatalogSubtitle": {
+                    "placeholders": {
+                      "brand": {
+                        "type": "String"
+                      },
+                      "price": {
+                        "type": "String"
+                      }
+                    }
+                  },
+                  "selectedItemChipLabel": "{qty}x ({discount}% de desc.)",
+                  "@selectedItemChipLabel": {
+                    "placeholders": {
+                      "qty": {
+                        "type": "int"
+                      },
+                      "discount": {
+                        "type": "String"
+                      }
+                    }
+                  },
+                  "proceedToCarrierSelectionButton": "Continuar a Selección de Transportista",
+                  "orderCarrierSelectTitle": "Paso 3: Transportista",
+                    "confirmCarrierTitle": "Confirmar Transportista",
+                    "confirmCarrierMessage": "¿Deseas seleccionar \"{carrierName}\" para la entrega de este pedido?",
+                    "@confirmCarrierMessage": {
+                      "placeholders": {
+                        "carrierName": {
+                          "type": "String"
+                        }
+                      }
+                    },
+                    "cancelAction": "Cancelar",
+                    "confirmAndProceedAction": "Confirmar y Continuar",
+                    "noCarriersAvailableMessage": "No hay transportistas disponibles. Registra una transportista primero en el módulo de Transportistas.",
+                    "calculatingRouteLabel": "Calculando ruta...",
+                    "deliveryDistanceLabel": "Distancia de Entrega: {distance} km",
+                    "@deliveryDistanceLabel": {
+                      "placeholders": {
+                        "distance": {
+                          "type": "String"
+                        }
+                      }
+                    },
+                    "shippingCostLabel": "Envío: R$ {shipping}",
+                    "@shippingCostLabel": {
+                      "placeholders": {
+                        "shipping": {
+                          "type": "String"
+                        }
+                      }
+                    },
+                    "storeLocationMarkerTitle": "Ubicación de la Tienda",
+                    "customerDeliveryLocationMarkerTitle": "Ubicación de Entrega del Cliente",
+                    "selectCarrierHeader": "Selecciona una Transportista para el Envío:",
+                    "carrierCnpjLabel": "CNPJ: {cnpj}",
+                    "@carrierCnpjLabel": {
+                      "placeholders": {
+                        "cnpj": {
+                          "type": "String"
+                        }
+                      }
+                    },
+                    "carrierCostAndMinLabel": "Costo por km: R$ {costPerKm} | Mín.: R$ {minPrice}",
+                    "@carrierCostAndMinLabel": {
+                      "placeholders": {
+                        "costPerKm": {
+                          "type": "String"
+                        },
+                        "minPrice": {
+                          "type": "String"
+                        }
+                      }
+                    },
+                    "estimatedShippingLabel": "Envío Estimado: R$ {shipping}",
+                    "@estimatedShippingLabel": {
+                      "placeholders": {
+                        "shipping": {
+                          "type": "String"
+                        }
+                      }
+                    },
+                    "proceedToPaymentAndSummaryButton": "Continuar a Pago y Resumen",
+                    "orderPaymentSelectTitle": "Paso 4: Pago y Revisión",
+                      "deliveryDateFormatError": "La fecha de entrega debe tener el formato AAAA-MM-DD.",
+                      "deliveryDateInvalidError": "La fecha de entrega no es una fecha de calendario válida.",
+                      "cartItemsModalTitle": "Artículos del Carrito ({count})",
+                      "@cartItemsModalTitle": {
+                        "placeholders": {
+                          "count": {
+                            "type": "int"
+                          }
+                        }
+                      },
+                      "noItemsInCartMessage": "No hay artículos en el carrito.",
+                      "cartItemLineLabel": "{qty} x R$ {unitPrice}",
+                      "@cartItemLineLabel": {
+                        "placeholders": {
+                          "qty": {
+                            "type": "int"
+                          },
+                          "unitPrice": {
+                            "type": "String"
+                          }
+                        }
+                      },
+                      "cartItemDiscountLabel": "Descuento: {discount}% (Bruto: R$ {gross})",
+                      "@cartItemDiscountLabel": {
+                        "placeholders": {
+                          "discount": {
+                            "type": "String"
+                          },
+                          "gross": {
+                            "type": "String"
+                          }
+                        }
+                      },
+                      "itemsNetTotalLabel": "Total Neto de Artículos:",
+                      "orderDetailsSummaryTitle": "Resumen de Detalles del Pedido",
+                      "noneValue": "Ninguno",
+                      "summaryCustomerLabel": "Cliente: {customerName}",
+                      "@summaryCustomerLabel": {
+                        "placeholders": {
+                          "customerName": {
+                            "type": "String"
+                          }
+                        }
+                      },
+                      "summaryCarrierLabel": "Transportista: {carrierName} ({distance} km)",
+                      "@summaryCarrierLabel": {
+                        "placeholders": {
+                          "carrierName": {
+                            "type": "String"
+                          },
+                          "distance": {
+                            "type": "String"
+                          }
+                        }
+                      },
+                      "summaryItemsCountLabel": "Artículos: {count} productos",
+                      "@summaryItemsCountLabel": {
+                        "placeholders": {
+                          "count": {
+                            "type": "int"
+                          }
+                        }
+                      },
+                      "viewItemsButton": "Ver Artículos",
+                      "financialBreakdownTitle": "Desglose Financiero",
+                      "itemsGrossTotalLabel": "Total Bruto de Artículos:",
+                      "shippingCostBreakdownLabel": "Costo de Envío:",
+                      "creditCardSurchargeLabel": "Recargo Tarjeta de Crédito (4%):",
+                      "finalOrderTotalLabel": "Total Final del Pedido:",
+                      "paymentMethodAndInstallmentsTitle": "Método de Pago y Cuotas",
+                      "paymentMethodLabel": "Método de Pago",
+                      "paymentMethodCreditCard": "Tarjeta de Crédito",
+                      "paymentMethodCash": "Efectivo",
+                      "paymentMethodBankTransfer": "Transferencia Bancaria (TED/DOC)",
+                      "paymentMethodPix": "PIX",
+                      "installmentsLabel": "Cuotas (aplica recargo del 4%)",
+                      "installmentsOptionLabel": "{count} cuotas{minNotMet}",
+                      "@installmentsOptionLabel": {
+                        "placeholders": {
+                          "count": {
+                            "type": "int"
+                          },
+                          "minNotMet": {
+                            "type": "String"
+                          }
+                        }
+                      },
+                      "minAmountNotMetSuffix": " (Monto mínimo no alcanzado)",
+                      "deliveryDateAndNotesTitle": "Fecha de Entrega y Notas",
+                      "deliveryDateLabel": "Fecha de Entrega (AAAA-MM-DD)",
+                      "deliveryDateHint": "ej.: 2025-12-31",
+                      "selectDeliveryDateTooltip": "Seleccionar Fecha de Entrega",
+                      "internalOrderNotesLabel": "Notas Internas del Pedido (Nunca en el PDF)",
+                      "paymentNotesLabel": "Notas de Pago (Máx. 90 caracteres, aparece en el PDF)",
+                      "finalizeAndSaveOrderButton": "Finalizar y Guardar Pedido"
 }

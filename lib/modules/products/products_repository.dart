@@ -5,9 +5,12 @@ import '../../../../entities/product_image.dart';
 import '../../../database/database_helper.dart';
 import 'products_spec.dart';
 
+/// SQLite-backed implementation of [ProductRepository].
 class ProductSqliteRepository implements ProductRepository {
+  /// Database provider used to execute product and product-image queries.
   final DatabaseHelper databaseHelper;
 
+  /// Creates a [ProductSqliteRepository] with the given [databaseHelper].
   ProductSqliteRepository({required this.databaseHelper});
 
   @override
@@ -20,8 +23,8 @@ class ProductSqliteRepository implements ProductRepository {
       whereArgs: [0],
     );
 
-    List<Product> products = [];
-    for (var map in productMaps) {
+    final products = <Product>[];
+    for (final map in productMaps) {
       final productId = map['id'] as int;
       final images = await getImagesForProduct(productId);
       products.add(Product.fromMap(map, images: images));
@@ -54,7 +57,7 @@ class ProductSqliteRepository implements ProductRepository {
     final db = await databaseHelper.database;
     final map = product.toMap();
 
-    int productId = 0;
+    var productId = 0;
 
     await db.transaction((txn) async {
       if (product.id == null) {
@@ -74,8 +77,8 @@ class ProductSqliteRepository implements ProductRepository {
         );
       }
 
-      // Insert newly added image paths
-      for (var path in newImagePaths) {
+      // Append only newly added image paths to preserve existing gallery items.
+      for (final path in newImagePaths) {
         await txn.insert('product_images', {
           'product_id': productId,
           'image_path': path,
@@ -92,7 +95,7 @@ class ProductSqliteRepository implements ProductRepository {
     final db = await databaseHelper.database;
 
     await db.transaction((txn) async {
-      // Soft delete product
+      // Soft-delete both the product and its images to retain history.
       await txn.update(
         'products',
         {'is_deleted': 1},
@@ -100,7 +103,6 @@ class ProductSqliteRepository implements ProductRepository {
         whereArgs: [id],
       );
 
-      // Soft delete associated product images
       await txn.update(
         'product_images',
         {'is_deleted': 1},
@@ -131,6 +133,6 @@ class ProductSqliteRepository implements ProductRepository {
       whereArgs: [productId, 0],
     );
 
-    return imageMaps.map((map) => ProductImage.fromMap(map)).toList();
+    return imageMaps.map(ProductImage.fromMap).toList();
   }
 }

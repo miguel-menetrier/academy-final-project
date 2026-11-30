@@ -1,9 +1,12 @@
 import '../../entities/client.dart';
 import 'clients_spec.dart';
 
-class ClientsUseCasesImpl implements CLientsUseCases {
+/// Use case implementation for validating and managing customer [Client] records.
+class ClientsUseCasesImpl implements ClientsUseCases {
+  /// Repository used to persist and query client records.
   final ClientsRepository repository;
 
+  /// Creates a [ClientsUseCasesImpl] backed by [repository].
   ClientsUseCasesImpl(this.repository);
 
   @override
@@ -44,6 +47,7 @@ class ClientsUseCasesImpl implements CLientsUseCases {
       throw ArgumentError('Invalid or empty CNPJ provided for the client.');
     }
 
+    // Ensure duplicate CNPJs are blocked among active clients.
     final exists = await repository.cnpjExists(
       client.cnpj,
       excludeClientId: client.id,
@@ -82,7 +86,7 @@ class ClientsUseCasesImpl implements CLientsUseCases {
 
     if (RegExp(r'^(\d)\1{13}$').hasMatch(numbers)) return false;
 
-    var digits = numbers.split('').map(int.parse).toList();
+    final digits = numbers.split('').map(int.parse).toList();
 
     var sum = 0;
     var weight = 5;
@@ -108,5 +112,4 @@ class ClientsUseCasesImpl implements CLientsUseCases {
 
     return true;
   }
-
 }

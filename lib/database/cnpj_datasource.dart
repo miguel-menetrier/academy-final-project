@@ -2,13 +2,16 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+/// Remote data source for looking up Brazilian company details by CNPJ.
 class CnpjRemoteDataSource {
+  /// HTTP client used to perform CNPJ requests.
   final http.Client client;
 
+  /// Creates a [CnpjRemoteDataSource] with the provided [client].
   CnpjRemoteDataSource({required this.client});
 
+  /// Fetches company details for the given [cnpj] using BrasilAPI.
   Future<Map<String, dynamic>> fetchCompanyByCnpj(String cnpj) async {
-    // Remove non-digit characters
     final cleanCnpj = cnpj.replaceAll(RegExp(r'\D'), '');
 
     if (cleanCnpj.length != 14) {

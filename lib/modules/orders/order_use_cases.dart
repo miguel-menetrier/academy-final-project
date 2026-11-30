@@ -3,13 +3,14 @@ import '../../entities/order.dart';
 import '../../entities/order_item.dart';
 import 'order_spec.dart';
 
+/// Use case implementation for validating and managing customer orders,
+/// installment rules, and shipping cost calculations.
 class OrderUseCasesImpl implements OrderUseCase {
+  /// Repository used to persist and query orders.
   final OrderRepository orderRepository;
 
-  OrderUseCasesImpl({
-    required this.orderRepository,
-    required DatabaseHelper databaseHelper,
-  });
+  /// Creates an [OrderUseCasesImpl] backed by [orderRepository].
+  OrderUseCasesImpl({required this.orderRepository, required DatabaseHelper databaseHelper});
 
   @override
   Future<List<Order>> getAllOrders() async {
@@ -23,13 +24,11 @@ class OrderUseCasesImpl implements OrderUseCase {
 
   @override
   Future<void> saveOrder(Order order, List<OrderItem> items) async {
-    // 1. Validate items
     if (items.isEmpty) {
       throw ArgumentError('An order must contain at least one order item.');
     }
 
-    // 2. Validate individual items (discounts and quantities)
-    for (var item in items) {
+    for (final item in items) {
       if (item.quantity <= 0) {
         throw ArgumentError('Item quantity must be greater than zero.');
       }
@@ -43,10 +42,9 @@ class OrderUseCasesImpl implements OrderUseCase {
       }
     }
 
-    // 3. Validate payment and installments business rules
-    double itemsNetTotal = items.fold(
+    final itemsNetTotal = items.fold<double>(
       0.0,
-      (sum, item) => sum + item.totalPrice,
+          (sum, item) => sum + item.totalPrice,
     );
 
     if (!validateInstallments(
@@ -55,7 +53,8 @@ class OrderUseCasesImpl implements OrderUseCase {
       orderSubtotal: itemsNetTotal,
     )) {
       throw ArgumentError(
-        'Invalid installment configuration for the selected payment method and order value.',
+        'Invalid installment configuration for the selected payment method and '
+            'order value.',
       );
     }
 
@@ -73,7 +72,7 @@ class OrderUseCasesImpl implements OrderUseCase {
     required int installments,
     required double orderSubtotal,
   }) {
-    // Installments are ONLY allowed for credit card payments
+    // Only credit card orders permit multiple installments.
     if (paymentMethod != PaymentMethod.creditCard) {
       return installments == 1;
     }
@@ -82,17 +81,15 @@ class OrderUseCasesImpl implements OrderUseCase {
       return false;
     }
 
-    // Orders below R$ 1,000.00 cannot be paid in installments (must be 1)
-    if (orderSubtotal < 1000.00) {
+    // Tiered installment caps based on net order subtotal in BRL.
+    if (orderSubtotal <= 1000.00) {
       return installments == 1;
     }
 
-    // Orders above R$ 1,000.00 and up to R$ 5,000.00 -> max 10 installments
-    if (orderSubtotal >= 1000.00 && orderSubtotal < 5000.00) {
+    if (orderSubtotal <= 5000.00) {
       return installments <= 10;
     }
 
-    // Orders above R$ 5,000.00 -> up to 18 installments
     return installments <= 18;
   }
 

@@ -1,17 +1,42 @@
+/// Represents store configuration and address details.
 class StoreSettings {
+  /// Unique identifier in local persistence.
   final int? id;
+
+  /// Store display or trade name.
   final String storeName;
+
+  /// Registered corporate name (razão social).
   final String corporateName;
+
+  /// Brazilian tax registration number (CNPJ).
   final String cnpj;
+
+  /// Local file path or asset path to the store logo.
   final String logoPath;
+
+  /// State abbreviation (UF) of the store address.
   final String state;
+
+  /// City name of the store address.
   final String city;
+
+  /// Brazilian postal code (CEP) of the store address.
   final String cep;
+
+  /// Street name of the store address.
   final String street;
+
+  /// Street number of the store address.
   final String number;
+
+  /// Latitude coordinate of the store location.
   final double latitude;
+
+  /// Longitude coordinate of the store location.
   final double longitude;
 
+  /// Creates a [StoreSettings] instance.
   const StoreSettings({
     this.id,
     required this.storeName,
@@ -27,6 +52,7 @@ class StoreSettings {
     required this.longitude,
   });
 
+  /// Serializes these store settings into a database map.
   Map<String, dynamic> toMap() {
     return {
       'id': id,
@@ -44,6 +70,7 @@ class StoreSettings {
     };
   }
 
+  /// Creates a [StoreSettings] from a database map.
   factory StoreSettings.fromMap(Map<String, dynamic> map) {
     return StoreSettings(
       id: map['id'] as int?,

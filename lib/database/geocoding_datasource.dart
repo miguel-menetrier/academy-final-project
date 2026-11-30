@@ -1,7 +1,11 @@
 import 'package:geocoding/geocoding.dart';
 
+/// Data source for resolving addresses into geographic coordinates.
 class GeocodingPackageDataSource {
+  /// Converts address components into a map containing `'latitude'` and
+  /// `'longitude'` values.
   Future<Map<String, double>> getCoordinatesFromAddress({
+
     required String street,
     required String number,
     required String city,

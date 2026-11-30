@@ -2,14 +2,19 @@ import 'dart:io';
 
 import 'package:image_picker/image_picker.dart';
 
+/// Contract for picking and deleting image files.
 abstract class FileRepository {
+  /// Captures a photo using the device camera and returns its file path.
   Future<String?> pickImageFromCamera();
 
+  /// Selects an image from the device gallery and returns its file path.
   Future<String?> pickImageFromGallery();
 
+  /// Deletes the image file located at [path] if it exists.
   Future<void> deleteImage(String path);
 }
 
+/// File repository implementation backed by [ImagePicker] and local storage.
 class ImageFileRepository implements FileRepository {
   final ImagePicker _picker = ImagePicker();
 

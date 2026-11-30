@@ -1,9 +1,15 @@
 import '../../../entities/store_settings.dart';
 import 'store_settings_spec.dart';
 
+/// Use case implementation for validating and persisting [StoreSettings].
 class StoreSettingsUseCaseImpl implements StoreSettingsUseCase {
+  static final RegExp _nonDigitsRegex = RegExp(r'\D');
+  static final RegExp _repeatedDigitsRegex = RegExp(r'^(\d)\1{13}$');
+
+  /// Repository used to load and save store settings.
   final StoreSettingsRepository repository;
 
+  /// Creates a [StoreSettingsUseCaseImpl] backed by [repository].
   StoreSettingsUseCaseImpl(this.repository);
 
   @override
@@ -54,14 +60,13 @@ class StoreSettingsUseCaseImpl implements StoreSettingsUseCase {
   }
 
   bool _isValidCnpj(String cnpj) {
-    // Remove non-digit characters
-    final numbers = cnpj.replaceAll(RegExp(r'\D'), '');
+    final numbers = cnpj.replaceAll(_nonDigitsRegex, '');
 
-    if (numbers.length != 14) return false;
+    if (numbers.length != 14 || _repeatedDigitsRegex.hasMatch(numbers)) {
+      return false;
+    }
 
-    if (RegExp(r'^(\d)\1{13}$').hasMatch(numbers)) return false;
-
-    var digits = numbers.split('').map(int.parse).toList();
+    final digits = numbers.split('').map(int.parse).toList();
 
     var sum = 0;
     var weight = 5;

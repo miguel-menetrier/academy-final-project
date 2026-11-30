@@ -1,9 +1,12 @@
 import '../../entities/carrier.dart';
 import 'carriers_spec.dart';
 
+/// Use case implementation for validating and managing shipping carriers.
 class CarriersUseCasesImpl implements CarriersUseCases {
+  /// Repository used to persist and query carrier records.
   final CarriersRepository repository;
 
+  /// Creates a [CarriersUseCasesImpl] backed by [repository].
   CarriersUseCasesImpl(this.repository);
 
   @override
@@ -44,7 +47,7 @@ class CarriersUseCasesImpl implements CarriersUseCases {
       throw ArgumentError('Invalid or empty CNPJ provided for the carrier.');
     }
 
-    // Check if CNPJ is already registered
+    // Check if CNPJ is already registered.
     final exists = await repository.cnpjExists(
       carrier.cnpj,
       excludeCarrierId: carrier.id,
@@ -68,7 +71,7 @@ class CarriersUseCasesImpl implements CarriersUseCases {
 
     if (RegExp(r'^(\d)\1{13}$').hasMatch(numbers)) return false;
 
-    var digits = numbers.split('').map(int.parse).toList();
+    final digits = numbers.split('').map(int.parse).toList();
 
     var sum = 0;
     var weight = 5;

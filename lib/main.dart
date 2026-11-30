@@ -6,10 +6,10 @@ import 'package:provider/provider.dart';
 import 'database/cep_datasource.dart';
 import 'database/cnpj_datasource.dart';
 import 'database/database_helper.dart';
+import 'database/directions_datasource.dart';
 import 'database/geocoding_datasource.dart';
 import 'database/image_picker_datasource.dart';
 import 'l10n/app_localizations.dart';
-// Repositories & Use Cases
 import 'modules/carriers/carriers_repository.dart';
 import 'modules/carriers/carriers_use_cases.dart';
 import 'modules/cep/cep_repository.dart';
@@ -18,6 +18,9 @@ import 'modules/clients/clients_repository.dart';
 import 'modules/clients/clients_use_cases.dart';
 import 'modules/cnpj/cnpj_repository.dart';
 import 'modules/cnpj/cnpj_use_cases.dart';
+import 'modules/delivery_route/delivery_route_repository.dart';
+import 'modules/delivery_route/directions_repository_impl.dart';
+import 'modules/delivery_route/directions_use_cases.dart';
 import 'modules/geocoding/geolocating_repository.dart';
 import 'modules/geocoding/geolocating_use_cases.dart';
 import 'modules/orders/order_repository.dart';
@@ -27,7 +30,6 @@ import 'modules/products/products_use_cases.dart';
 import 'modules/settings/app_settings/app_settings_controller.dart';
 import 'modules/settings/store_settings/store_settings_repository.dart';
 import 'modules/settings/store_settings/store_settings_use_cases.dart';
-// Pages & Providers
 import 'ui/pages/carriers/carrier_details_page.dart';
 import 'ui/pages/carriers/carriers_list_page.dart';
 import 'ui/pages/carriers/provider/carrier_details_provider.dart';
@@ -52,20 +54,38 @@ import 'ui/pages/settings/store_settings_page.dart';
 import 'ui/routes/routes.dart';
 import 'ui/theme/app_theme.dart';
 
+const String _googleMapsApiKey = String.fromEnvironment('MAPS_API_KEY');
+
+const List<LocalizationsDelegate<dynamic>> _localizationsDelegates = [
+  AppLocalizations.delegate,
+  GlobalMaterialLocalizations.delegate,
+  GlobalWidgetsLocalizations.delegate,
+  GlobalCupertinoLocalizations.delegate,
+];
+
+const List<Locale> _supportedLocales = [
+  Locale('en'),
+  Locale('pt', 'BR'),
+  Locale('es'),
+];
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // 1. Core Services & Database
   final httpClient = http.Client();
   final dbHelper = DatabaseHelper.instance;
-  await dbHelper.database; // Ensure SQLite is ready
+  await dbHelper.database;
 
   final fileRepository = ImageFileRepository();
   final cepRemoteDataSource = CepRemoteDataSource(client: httpClient);
   final cnpjRemoteDataSource = CnpjRemoteDataSource(client: httpClient);
   final geocodingPackageDataSource = GeocodingPackageDataSource();
 
-  // 2. Repositories
+  final googleDirectionsService = GoogleDirectionsService(
+    apiKey: _googleMapsApiKey,
+    client: httpClient,
+  );
+
   final storeSettingsRepository = StoreSettingsSqliteRepository(
     databaseHelper: dbHelper,
   );
@@ -78,14 +98,16 @@ Future<void> main() async {
   final carriersRepository = CarriersRepositoryImpl(databaseHelper: dbHelper);
   final productRepository = ProductSqliteRepository(databaseHelper: dbHelper);
   final orderRepository = OrderRepositoryImpl(databaseHelper: dbHelper);
+  final DirectionsRepository directionsRepository = DirectionsRepositoryImpl(
+    service: googleDirectionsService,
+  );
 
-  // 3. Use Cases
   final storeSettingsUseCase = StoreSettingsUseCaseImpl(
     storeSettingsRepository,
   );
   final cepUseCases = CepUseCasesImpl(cepRepository);
   final cnpjUseCases = CnpjUseCasesImpl(cnpjRepository);
-  final geocodingUseCases = GeocodignUseCasesImpl(geocodingRepository);
+  final geocodingUseCases = GeocodingUseCasesImpl(geocodingRepository);
   final clientsUseCases = ClientsUseCasesImpl(clientsRepository);
   final carriersUseCases = CarriersUseCasesImpl(carriersRepository);
   final productUseCase = ProductUseCases(
@@ -96,23 +118,20 @@ Future<void> main() async {
     orderRepository: orderRepository,
     databaseHelper: dbHelper,
   );
+  final getDrivingRouteUseCase = GetDrivingRoute(directionsRepository);
 
-  // 4. App Settings Controller
   final settingsController = SettingsController();
   await settingsController.loadSettings();
 
   runApp(
     MultiProvider(
       providers: [
-        // Core / Services
         Provider<http.Client>.value(value: httpClient),
         Provider<DatabaseHelper>.value(value: dbHelper),
         Provider<FileRepository>.value(value: fileRepository),
-
-        // Settings Controller
+        Provider<DirectionsRepository>.value(value: directionsRepository),
+        Provider<GetDrivingRoute>.value(value: getDrivingRouteUseCase),
         ChangeNotifierProvider.value(value: settingsController),
-
-        // Store Settings Provider
         ChangeNotifierProvider(
           create: (_) => StoreSettingsProvider(
             storeSettingsUseCase: storeSettingsUseCase,
@@ -121,8 +140,6 @@ Future<void> main() async {
             geocodingUseCases: geocodingUseCases,
           ),
         ),
-
-        // Clients Providers
         ChangeNotifierProvider(
           create: (_) => ClientsProvider(clientsUseCases: clientsUseCases),
         ),
@@ -134,8 +151,6 @@ Future<void> main() async {
             geocodingUseCases: geocodingUseCases,
           ),
         ),
-
-        // Carriers Providers
         ChangeNotifierProvider(
           create: (_) => CarriersProvider(carriersUseCases: carriersUseCases),
         ),
@@ -145,20 +160,18 @@ Future<void> main() async {
             cnpjUseCases: cnpjUseCases,
           ),
         ),
-
-        // Products Providers
         ChangeNotifierProvider(
           create: (_) =>
-              ProductsProvider(productUseCase: productUseCase)..loadProducts(),
+          ProductsProvider(productUseCase: productUseCase)..loadProducts(),
         ),
         ChangeNotifierProvider(
           create: (_) => ProductDetailProvider(productUseCase: productUseCase),
         ),
-
-        // Orders Providers
         ChangeNotifierProvider(
-          create: (_) =>
-              OrdersProvider(orderUseCase: orderUseCase)..loadOrders(),
+          create: (_) => OrdersProvider(
+            orderUseCase: orderUseCase,
+            clientsUseCases: clientsUseCases,
+          )..loadOrders(),
         ),
         ChangeNotifierProvider(
           create: (_) => OrderDetailProvider(
@@ -167,6 +180,7 @@ Future<void> main() async {
             productUseCase: productUseCase,
             carriersUseCases: carriersUseCases,
             storeSettingsUseCase: storeSettingsUseCase,
+            getDrivingRoute: getDrivingRouteUseCase,
           ),
         ),
       ],
@@ -175,56 +189,67 @@ Future<void> main() async {
   );
 }
 
+/// Root application widget configuring theme mode, locale, delegates, and
+/// named routes for the sales app.
 class MyApp extends StatelessWidget {
+  /// Creates the root [MyApp] widget.
   const MyApp({super.key});
+
+  Map<String, WidgetBuilder> _buildRoutes() {
+    return {
+      AppRoutes.home: (context) =>
+          HomePage(controller: context.read<SettingsController>()),
+      AppRoutes.appSettings: (context) =>
+          AppSettingsPage(controller: context.read<SettingsController>()),
+      AppRoutes.storeSettings: (_) => const StoreSettingsPage(),
+      AppRoutes.clientsListPage: (_) => const ClientsListPage(),
+      AppRoutes.clientDetail: (context) {
+        final rawArgs = ModalRoute.of(context)?.settings.arguments;
+        final clientId = rawArgs is int ? rawArgs : null;
+        return ClientDetailPage(clientId: clientId);
+      },
+      AppRoutes.carriersListPage: (_) => const CarriersListPage(),
+      AppRoutes.carrierDetail: (context) {
+        final rawArgs = ModalRoute.of(context)?.settings.arguments;
+        final carrierId = rawArgs is int ? rawArgs : null;
+        return CarrierDetailPage(carrierId: carrierId);
+      },
+      AppRoutes.productsListPage: (_) => const ProductsListPage(),
+      AppRoutes.productDetail: (context) {
+        final rawArgs = ModalRoute.of(context)?.settings.arguments;
+        final productId = rawArgs is int ? rawArgs : null;
+        return ProductDetailPage(productId: productId);
+      },
+      AppRoutes.ordersListPage: (_) => const OrdersListPage(),
+      AppRoutes.orderDetail: (context) {
+        final rawArgs = ModalRoute.of(context)?.settings.arguments;
+        final orderId = rawArgs is int ? rawArgs : null;
+        if (orderId == null) {
+          return const OrderSelectClientPage();
+        }
+        return OrderDetailPage(orderId: orderId);
+      },
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
-    final settings = context.watch<SettingsController>();
+    final isDarkMode = context.select<SettingsController, bool>(
+          (controller) => controller.isDarkMode,
+    );
+    final locale = context.select<SettingsController, Locale>(
+          (controller) => controller.locale,
+    );
 
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
-      themeMode: settings.isDarkMode ? ThemeMode.dark : ThemeMode.light,
-      locale: settings.locale,
-      localizationsDelegates: const [
-        AppLocalizations.delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      supportedLocales: const [Locale('en'), Locale('pt', 'BR'), Locale('es')],
-      routes: {
-        AppRoutes.home: (_) =>
-            HomePage(controller: context.read<SettingsController>()),
-        AppRoutes.appSettings: (_) =>
-            AppSettingsPage(controller: context.read<SettingsController>()),
-        AppRoutes.storeSettings: (_) => const StoreSettingsPage(),
-        AppRoutes.clientsListPage: (_) => const ClientsListPage(),
-        AppRoutes.clientDetail: (context) {
-          final clientId = ModalRoute.of(context)?.settings.arguments as int?;
-          return ClientDetailPage(clientId: clientId);
-        },
-        AppRoutes.carriersListPage: (_) => const CarriersListPage(),
-        AppRoutes.carrierDetail: (context) {
-          final carrierId = ModalRoute.of(context)?.settings.arguments as int?;
-          return CarrierDetailPage(carrierId: carrierId);
-        },
-        AppRoutes.productsListPage: (_) => const ProductsListPage(),
-        AppRoutes.productDetail: (context) {
-          final productId = ModalRoute.of(context)?.settings.arguments as int?;
-          return ProductDetailPage(productId: productId);
-        },
-        AppRoutes.ordersListPage: (_) => const OrdersListPage(),
-        AppRoutes.orderDetail: (context) {
-          final orderId = ModalRoute.of(context)?.settings.arguments as int?;
-          if (orderId == null) {
-            return const OrderSelectClientPage();
-          }
-          return OrderDetailPage(orderId: orderId);
-        },
-      },
+      themeMode: isDarkMode ? ThemeMode.dark : ThemeMode.light,
+      locale: locale,
+      localizationsDelegates: _localizationsDelegates,
+      supportedLocales: _supportedLocales,
+      routes: _buildRoutes(),
     );
   }
 }

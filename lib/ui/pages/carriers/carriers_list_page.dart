@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../l10n/app_localizations.dart';
 import 'provider/carriers_provider.dart';
 
+/// Screen displaying all active carriers with navigation to create or inspect
+/// individual carrier records.
 class CarriersListPage extends StatefulWidget {
+  /// Creates a [CarriersListPage].
   const CarriersListPage({super.key});
 
   @override
@@ -15,15 +19,29 @@ class _CarriersListPageState extends State<CarriersListPage> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       context.read<CarriersProvider>().loadCarriers();
     });
   }
 
+  Future<void> _openCarrierDetail({int? carrierId}) async {
+    final provider = context.read<CarriersProvider>();
+    await Navigator.pushNamed(
+      context,
+      '/carrier-detail',
+      arguments: carrierId,
+    );
+    if (!mounted) return;
+    await provider.loadCarriers();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context)!;
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Carriers'),
+        title: Text(loc.carriersListTitle),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -41,10 +59,16 @@ class _CarriersListPageState extends State<CarriersListPage> {
             return Center(
               child: Padding(
                 padding: const EdgeInsets.all(16.0),
-                child: Text(
-                  provider.errorMessage!,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.redAccent),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      provider.errorMessage!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.redAccent),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                 ),
               ),
             );
@@ -61,82 +85,72 @@ class _CarriersListPageState extends State<CarriersListPage> {
                     color: Colors.grey,
                   ),
                   const SizedBox(height: 16),
-                  const Text(
-                    'No carriers found.',
-                    style: TextStyle(fontSize: 18, color: Colors.grey),
+                  Text(
+                    loc.noCarriersFound,
+                    style: const TextStyle(fontSize: 18, color: Colors.grey),
                   ),
                   const SizedBox(height: 16),
                   ElevatedButton.icon(
-                    onPressed: () {
-                      Navigator.pushNamed(context, '/carrier-detail').then((_) {
-                        provider.loadCarriers();
-                      });
-                    },
+                    onPressed: _openCarrierDetail,
                     icon: const Icon(Icons.add),
-                    label: const Text('Add Carrier'),
+                    label: Text(loc.addCarrierButton),
                   ),
                 ],
               ),
             );
           }
 
-          return ListView.builder(
-            itemCount: provider.carriers.length,
-            padding: const EdgeInsets.all(12.0),
-            itemBuilder: (context, index) {
-              final carrier = provider.carriers[index];
+          return RefreshIndicator(
+            onRefresh: provider.loadCarriers,
+            child: ListView.builder(
+              itemCount: provider.carriers.length,
+              padding: const EdgeInsets.all(12.0),
+              itemBuilder: (context, index) {
+                final carrier = provider.carriers[index];
 
-              return Card(
-                elevation: 1,
-                margin: const EdgeInsets.symmetric(vertical: 6.0),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: ListTile(
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16.0,
-                    vertical: 8.0,
+                return Card(
+                  elevation: 1,
+                  margin: const EdgeInsets.symmetric(vertical: 6.0),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  title: Text(
-                    carrier.name,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16.0,
+                      vertical: 8.0,
                     ),
-                  ),
-                  subtitle: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SizedBox(height: 4),
-                      Text('CNPJ: ${carrier.cnpj}'),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Cost/km: R\$ ${carrier.costPerKm.toStringAsFixed(2)} | Min Price: R\$ ${carrier.minimumPrice.toStringAsFixed(2)}',
+                    title: Text(
+                      carrier.name,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
                       ),
-                    ],
+                    ),
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SizedBox(height: 4),
+                        Text(loc.carrierCnpjLabel(carrier.cnpj)),
+                        const SizedBox(height: 2),
+                        Text(
+                          loc.carrierRatesLabel(
+                            carrier.costPerKm.toStringAsFixed(2),
+                            carrier.minimumPrice.toStringAsFixed(2),
+                          ),
+                        ),
+                      ],
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => _openCarrierDetail(carrierId: carrier.id),
                   ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () {
-                    Navigator.pushNamed(
-                      context,
-                      '/carrier-detail',
-                      arguments: carrier.id,
-                    ).then((_) {
-                      provider.loadCarriers();
-                    });
-                  },
-                ),
-              );
-            },
+                );
+              },
+            ),
           );
         },
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          Navigator.pushNamed(context, '/carrier-detail').then((_) {
-            context.read<CarriersProvider>().loadCarriers();
-          });
-        },
+        onPressed: _openCarrierDetail,
         child: const Icon(Icons.add),
       ),
     );

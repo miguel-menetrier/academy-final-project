@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
+import '../../../../l10n/app_localizations.dart';
 import 'providers/orders_provider.dart';
 
+/// Screen listing recorded sales orders with pull-to-refresh, retry on error,
+/// and navigation to order creation or order details.
 class OrdersListPage extends StatefulWidget {
+  /// Creates an [OrdersListPage].
   const OrdersListPage({super.key});
 
   @override
@@ -14,15 +19,34 @@ class _OrdersListPageState extends State<OrdersListPage> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       context.read<OrdersProvider>().loadOrders();
     });
   }
 
+  Future<void> _openOrderDetail({int? orderId}) async {
+    final provider = context.read<OrdersProvider>();
+    await Navigator.pushNamed(
+      context,
+      '/order-detail',
+      arguments: orderId,
+    );
+    if (!mounted) return;
+    await provider.loadOrders();
+  }
+
+  String _formatDeliveryDate(AppLocalizations loc, String? deliveryDate) {
+    final trimmed = deliveryDate?.trim() ?? '';
+    return trimmed.isNotEmpty ? trimmed : loc.deliveryDateNotSet;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context)!;
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Orders'),
+        title: Text(loc.ordersListTitle),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -36,14 +60,21 @@ class _OrdersListPageState extends State<OrdersListPage> {
             return const Center(child: CircularProgressIndicator());
           }
 
-          if (provider.errorMessage != null) {
+          if (provider.errorMessage != null && provider.orders.isEmpty) {
             return Center(
               child: Padding(
                 padding: const EdgeInsets.all(16.0),
-                child: Text(
-                  provider.errorMessage!,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.redAccent),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      provider.errorMessage!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.redAccent),
+                    ),
+                    const SizedBox(height: 12),
+
+                  ],
                 ),
               ),
             );
@@ -60,98 +91,88 @@ class _OrdersListPageState extends State<OrdersListPage> {
                     color: Colors.grey,
                   ),
                   const SizedBox(height: 16),
-                  const Text(
-                    'No orders found.',
-                    style: TextStyle(fontSize: 18, color: Colors.grey),
+                  Text(
+                    loc.noOrdersFound,
+                    style: const TextStyle(fontSize: 18, color: Colors.grey),
                   ),
                   const SizedBox(height: 16),
                   ElevatedButton.icon(
-                    onPressed: () {
-                      Navigator.pushNamed(context, '/order-detail').then((_) {
-                        provider.loadOrders();
-                      });
-                    },
+                    onPressed: _openOrderDetail,
                     icon: const Icon(Icons.add),
-                    label: const Text('Create Order'),
+                    label: Text(loc.createOrderButton),
                   ),
                 ],
               ),
             );
           }
 
-          return ListView.builder(
-            itemCount: provider.orders.length,
-            padding: const EdgeInsets.all(12.0),
-            itemBuilder: (context, index) {
-              final order = provider.orders[index];
+          return RefreshIndicator(
+            onRefresh: provider.loadOrders,
+            child: ListView.builder(
+              itemCount: provider.orders.length,
+              padding: const EdgeInsets.all(12.0),
+              itemBuilder: (context, index) {
+                final order = provider.orders[index];
+                final deliveryDateText = _formatDeliveryDate(
+                  loc,
+                  order.deliveryDate,
+                );
 
-              return Card(
-                elevation: 1,
-                margin: const EdgeInsets.symmetric(vertical: 6.0),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: ListTile(
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16.0,
-                    vertical: 8.0,
+                return Card(
+                  elevation: 1,
+                  margin: const EdgeInsets.symmetric(vertical: 6.0),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  title: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Order #${order.identifier}',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16.0,
+                      vertical: 8.0,
+                    ),
+                    title: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          loc.orderIdentifierLabel(order.identifier.toString()),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                          ),
                         ),
-                      ),
-                      Text(
-                        'R\$ ${order.totalPrice.toStringAsFixed(2)}',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: Colors.green,
-                          fontSize: 16,
+                        Text(
+                          'R\$ ${order.totalPrice.toStringAsFixed(2)}',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: Colors.green,
+                            fontSize: 16,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                  subtitle: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SizedBox(height: 4),
-                      Text(
-                        'Payment: ${order.paymentMethod.name.toUpperCase()} (${order.installments}x)',
-                      ),
-                      if (order.deliveryDate != null &&
-                          order.deliveryDate!.isNotEmpty) ...[
-                        const SizedBox(height: 2),
-                        Text('Delivery: ${order.deliveryDate}'),
                       ],
-                    ],
+                    ),
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SizedBox(height: 4),
+                        Text(
+                          loc.orderClientLabel(
+                            provider.clientName(order.clientId),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(loc.orderDeliveryDateLabel(deliveryDateText)),
+                      ],
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => _openOrderDetail(orderId: order.id),
                   ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () {
-                    Navigator.pushNamed(
-                      context,
-                      '/order-detail',
-                      arguments: order.id,
-                    ).then((_) {
-                      provider.loadOrders();
-                    });
-                  },
-                ),
-              );
-            },
+                );
+              },
+            ),
           );
         },
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          Navigator.pushNamed(context, '/order-detail').then((_) {
-            context.read<OrdersProvider>().loadOrders();
-          });
-        },
+        onPressed: _openOrderDetail,
         child: const Icon(Icons.add),
       ),
     );
